@@ -1,0 +1,24 @@
+# Source Map
+
+## Source Fork
+
+- reference fork: <https://github.com/stussysenik/openpilot>
+- upstream base: <https://github.com/commaai/openpilot>
+
+## Initial Mapping
+
+| Source path | Role in source fork | Zig rewrite target |
+| --- | --- | --- |
+| `common` | shared utilities, params, timing, helpers | `src/openpilot/common` |
+| `cereal` | message schemas and service definitions | `src/openpilot/cereal` |
+| `system/manager` | runtime supervision | `src/openpilot/system/manager.zig` |
+| `system/hardware` | device and platform abstractions | `src/openpilot/system` |
+| `selfdrive/controls` | control logic | `src/openpilot/selfdrive/controller.zig` |
+| `selfdrive/locationd` | localization | `src/openpilot/selfdrive` |
+| `selfdrive/modeld` | model inference | `src/openpilot/selfdrive` |
+| `selfdrive/monitoring` | driver monitoring | `src/openpilot/selfdrive` |
+| `tools` | developer tooling | `src/openpilot/app.zig` |
+
+## Porting Rule
+
+Each source path should move only after its dependencies in `common`, `cereal`, and `system` are stable enough to support it. This avoids mixing translated code with missing runtime assumptions.

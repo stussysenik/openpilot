@@ -1,0 +1,31 @@
+# Roadmap
+
+## Phase 1: Foundation
+
+- keep the Zig workspace building cleanly
+- maintain source inventory and rewrite status
+- keep conventional commits and semantic-release enforced
+
+## Phase 2: Runtime
+
+- replace static service inventory with process descriptors
+- add service health states and restart policy
+- define the first typed message bus
+
+## Phase 3: Control Path
+
+- port replay-safe control logic
+- keep interfaces simulator-friendly
+- define validation fixtures around braking, steering, and override cases
+
+## Phase 4: Hardware
+
+- add CAN transport bindings
+- design camera and sensor interfaces
+- isolate platform-specific behavior behind narrow modules
+
+## Phase 5: Validation
+
+- replay existing logs through Zig services
+- add simulator acceptance checks
+- document hardware-in-loop requirements before vehicle testing
