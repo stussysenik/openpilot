@@ -74,7 +74,8 @@
       "milestone/cereal-playback-schemas",
       "milestone/runtime-message-bus",
       "milestone/simulator-dashboard",
-      "milestone/simulator-dashboard-streaming"
+      "milestone/simulator-dashboard-streaming",
+      "milestone/simulator-dashboard-runtime-stream"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -90,7 +91,8 @@
       "milestone/cereal-playback-schemas",
       "milestone/runtime-message-bus",
       "milestone/simulator-dashboard",
-      "milestone/simulator-dashboard-streaming"
+      "milestone/simulator-dashboard-streaming",
+      "milestone/simulator-dashboard-runtime-stream"
     ]
   },
   "runtime": {

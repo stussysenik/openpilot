@@ -234,6 +234,7 @@ ticks=8
 - `milestone/runtime-message-bus`
 - `milestone/simulator-dashboard`
 - `milestone/simulator-dashboard-streaming`
+- `milestone/simulator-dashboard-runtime-stream`
 
 ### All Tags
 
@@ -250,3 +251,4 @@ ticks=8
 - `milestone/runtime-message-bus`
 - `milestone/simulator-dashboard`
 - `milestone/simulator-dashboard-streaming`
+- `milestone/simulator-dashboard-runtime-stream`
