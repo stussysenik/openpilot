@@ -59,7 +59,7 @@
       "docs/source-map.md"
     ]
   },
-  "generated_at": "2026-03-31T20:08:01Z",
+  "generated_at": "2026-03-31T20:08:47Z",
   "repository": {
     "all_tags": [
       "milestone/runtime-foundation",
@@ -67,7 +67,8 @@
       "milestone/tracking-roadmap",
       "milestone/runtime-supervisor",
       "milestone/virtual-hardware",
-      "milestone/control-replay"
+      "milestone/control-replay",
+      "milestone/runtime-process-hooks"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -76,7 +77,8 @@
       "milestone/tracking-roadmap",
       "milestone/runtime-supervisor",
       "milestone/virtual-hardware",
-      "milestone/control-replay"
+      "milestone/control-replay",
+      "milestone/runtime-process-hooks"
     ]
   },
   "runtime": {
