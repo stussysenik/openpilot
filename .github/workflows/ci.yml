@@ -14,11 +14,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: npm
+          bun-version: 1.1.32
 
       - name: Set up Zig
         uses: mlugg/setup-zig@v2
@@ -26,7 +25,7 @@ jobs:
           version: 0.15.2
 
       - name: Install release tooling
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Lint commit messages
         env:
@@ -43,10 +42,10 @@ jobs:
             export FROM_REF="$(git rev-list --max-parents=0 HEAD)"
           fi
           export TO_REF="$HEAD_SHA"
-          npm run lint:commits
+          bun run lint:commits
 
       - name: Build
-        run: npm run build
+        run: bun run build
 
       - name: Test
-        run: npm run test
+        run: bun run test

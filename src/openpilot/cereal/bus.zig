@@ -12,12 +12,14 @@ pub fn EventBus(comptime capacity: usize) type {
         frames: [capacity]message.Frame = undefined,
         head: usize = 0,
         count: usize = 0,
+        total_published: usize = 0,
 
         pub fn init() Self {
             return .{};
         }
 
         pub fn publish(self: *Self, frame: message.Frame) void {
+            self.total_published += 1;
             if (self.count < capacity) {
                 const tail = (self.head + self.count) % capacity;
                 self.frames[tail] = frame;
@@ -31,6 +33,10 @@ pub fn EventBus(comptime capacity: usize) type {
 
         pub fn len(self: Self) usize {
             return self.count;
+        }
+
+        pub fn totalPublished(self: Self) usize {
+            return self.total_published;
         }
 
         pub fn at(self: Self, index: usize) ?message.Frame {
@@ -66,7 +72,7 @@ pub fn EventBus(comptime capacity: usize) type {
     };
 }
 
-pub const RuntimeBus = EventBus(32);
+pub const RuntimeBus = EventBus(128);
 
 test "event bus evicts oldest frames when full" {
     var bus = EventBus(2).init();
@@ -77,7 +83,7 @@ test "event bus evicts oldest frames when full" {
         .service_id = "manager",
         .topic = .device_state,
         .state = .bootstrapping,
-        .payload_hint = "a",
+        .payload = .{ .hint = "a" },
     });
     bus.publish(.{
         .sequence = 2,
@@ -85,7 +91,7 @@ test "event bus evicts oldest frames when full" {
         .service_id = "pandad",
         .topic = .car_state,
         .state = .ready,
-        .payload_hint = "b",
+        .payload = .{ .hint = "b" },
     });
     bus.publish(.{
         .sequence = 3,
@@ -93,10 +99,11 @@ test "event bus evicts oldest frames when full" {
         .service_id = "modeld",
         .topic = .model_v2,
         .state = .degraded,
-        .payload_hint = "c",
+        .payload = .{ .hint = "c" },
     });
 
     try std.testing.expectEqual(@as(usize, 2), bus.len());
+    try std.testing.expectEqual(@as(usize, 3), bus.totalPublished());
     try std.testing.expectEqual(@as(u64, 2), bus.at(0).?.sequence);
     try std.testing.expectEqual(@as(u64, 3), bus.latest().?.sequence);
 }
@@ -110,7 +117,7 @@ test "event bus counts topics without allocation" {
         .service_id = "pandad",
         .topic = .car_state,
         .state = .ready,
-        .payload_hint = "ready",
+        .payload = .{ .hint = "ready" },
     });
     bus.publish(.{
         .sequence = 2,
@@ -118,7 +125,7 @@ test "event bus counts topics without allocation" {
         .service_id = "modeld",
         .topic = .model_v2,
         .state = .ready,
-        .payload_hint = "ready",
+        .payload = .{ .hint = "ready" },
     });
     bus.publish(.{
         .sequence = 3,
@@ -126,7 +133,7 @@ test "event bus counts topics without allocation" {
         .service_id = "selfdrived",
         .topic = .controls_state,
         .state = .ready,
-        .payload_hint = "ready",
+        .payload = .{ .hint = "ready" },
     });
     bus.publish(.{
         .sequence = 4,
@@ -134,7 +141,7 @@ test "event bus counts topics without allocation" {
         .service_id = "locationd",
         .topic = .live_pose,
         .state = .degraded,
-        .payload_hint = "lag",
+        .payload = .{ .hint = "lag" },
     });
 
     try std.testing.expectEqual(@as(usize, 1), bus.countByTopic(.model_v2));

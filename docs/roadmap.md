@@ -12,7 +12,7 @@
 - turn the current short-lived launch demo into persistent supervision with restart loops
 - persist service health states and restart policy decisions
 - bridge the current typed message bus and playback schemas to source-compatible messaging boundaries
-- publish schema snapshots across runtime boundaries instead of keeping them inside the simulator only
+- layer a richer simulator operator surface on top of the runtime message bus so scenarios are inspectable without reading raw traces
 
 ## Phase 3: Control Path
 

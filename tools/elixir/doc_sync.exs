@@ -14,7 +14,7 @@ defmodule OpenpilotZig.DocSync do
 
   def main do
     repo_root = Path.expand("../..", __DIR__)
-    generated_on = Date.utc_today() |> Date.to_iso8601()
+    generated_on = cmd!(repo_root, "date", ["+%F"])
 
     repo = %{
       branch: cmd!(repo_root, "git", ["branch", "--show-current"]),
@@ -37,6 +37,11 @@ defmodule OpenpilotZig.DocSync do
         repo_root
         |> cmd!("zig", ["build", "run", "--", "playback-trace", "tools/scenarios/virtual_commute.csv"])
         |> summarize_trace!(repo_root, "playback-trace.txt", "tools/elixir/playback_summary.exs")
+        |> parse_summary(),
+      message_bus_summary:
+        repo_root
+        |> cmd!("zig", ["build", "run", "--", "message-bus-trace", "tools/scenarios/virtual_commute.csv"])
+        |> summarize_trace!(repo_root, "message-bus-trace.txt", "tools/elixir/message_bus_summary.exs")
         |> parse_summary(),
       schema_summary:
         repo_root
@@ -130,7 +135,7 @@ defmodule OpenpilotZig.DocSync do
     |> Enum.into(%{})
   end
 
-  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes", "notable_scenes"] do
+  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes", "notable_scenes", "services"] do
     if value == "" do
       []
     else
@@ -201,6 +206,12 @@ defmodule OpenpilotZig.DocSync do
 
     ```text
     #{render_summary(assigns.validation.playback_summary)}
+    ```
+
+    ### Runtime Message Bus
+
+    ```text
+    #{render_summary(assigns.validation.message_bus_summary)}
     ```
 
     ### Playback Schema

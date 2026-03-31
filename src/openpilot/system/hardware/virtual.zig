@@ -310,7 +310,7 @@ pub fn renderSimulation(writer: anytype, allocator: std.mem.Allocator, path: ?[]
         );
     }
 
-    const final = state.supervisor.snapshot(state.bus.len());
+    const final = state.supervisor.snapshot(state.bus.totalPublished());
     try writer.print("\nFinal runtime health\n", .{});
     try state.supervisor.renderHealth(writer);
     try writer.print("\nFinal snapshot: ready {d}, degraded {d}, failed {d}, restarts {d}, events {d}\n", .{
@@ -600,6 +600,57 @@ pub fn renderPlaybackSchemaTrace(writer: anytype, allocator: std.mem.Allocator, 
     }
 }
 
+pub fn renderMessageBus(writer: anytype, allocator: std.mem.Allocator, path: ?[]const u8) !void {
+    var scenario = try loadScenario(allocator, path);
+    defer scenario.deinit(allocator);
+
+    var state = try initSimulationState();
+
+    for (scenario.steps) |step| {
+        _ = try simulateStep(&state, step);
+    }
+
+    try writer.print("Virtual runtime message bus\n", .{});
+    try writer.print("Scenario: {s}\n", .{scenario.name});
+    try writer.print("Retained frames: {d}\n", .{state.bus.len()});
+    try writer.print("Total published frames: {d}\n\n", .{state.bus.totalPublished()});
+    try state.bus.render(writer);
+}
+
+pub fn renderMessageBusTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const u8) !void {
+    var scenario = try loadScenario(allocator, path);
+    defer scenario.deinit(allocator);
+
+    var state = try initSimulationState();
+
+    for (scenario.steps) |step| {
+        _ = try simulateStep(&state, step);
+    }
+
+    try writer.print(
+        "sequence|timestamp_ns|service_id|topic|state|payload_kind|payload_summary\n",
+        .{},
+    );
+
+    var index: usize = 0;
+    while (index < state.bus.len()) : (index += 1) {
+        const frame = state.bus.at(index).?;
+        var payload_buffer: [256]u8 = undefined;
+        try writer.print(
+            "{d}|{d}|{s}|{s}|{s}|{s}|{s}\n",
+            .{
+                frame.sequence,
+                frame.timestamp_ns,
+                frame.service_id,
+                message.topicName(frame.topic),
+                frame.state.label(),
+                message.payloadKindName(frame.payload),
+                message.payloadSummary(frame.payload, &payload_buffer),
+            },
+        );
+    }
+}
+
 pub fn initSimulationState() !SimulationState {
     var bus = event_bus.RuntimeBus.init();
     const supervisor = try manager.bootSupervisor(&bus, "virtual startup");
@@ -618,6 +669,7 @@ pub fn simulateStep(state: *SimulationState, step: VirtualStep) !StepResult {
 
     const command = controller.computeCommand(plan, step.speed_mps);
     const playback = derivePlayback(step, plan, command, sensors);
+    try publishPlaybackMessages(&state.supervisor, &state.bus, tick_ns, playback.snapshot);
 
     return .{
         .step = step,
@@ -625,7 +677,7 @@ pub fn simulateStep(state: *SimulationState, step: VirtualStep) !StepResult {
         .command = command,
         .sensors = sensors,
         .playback = playback,
-        .snapshot = state.supervisor.snapshot(state.bus.len()),
+        .snapshot = state.supervisor.snapshot(state.bus.totalPublished()),
     };
 }
 
@@ -680,6 +732,32 @@ fn applyHardwareState(
     }
 
     try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .ready, tick_ns, "control streams nominal");
+}
+
+fn publishPlaybackMessages(
+    supervisor: *manager.Supervisor,
+    runtime_bus: *event_bus.RuntimeBus,
+    tick_ns: i128,
+    snapshot: schema.PlaybackSnapshot,
+) !void {
+    try supervisor.publishMessage(runtime_bus, "manager", .device_state, tick_ns + 100, .{
+        .device_state = snapshot.device_state,
+    });
+    try supervisor.publishMessage(runtime_bus, "pandad", .car_state, tick_ns + 200, .{
+        .car_state = snapshot.car_state,
+    });
+    try supervisor.publishMessage(runtime_bus, "locationd", .live_pose, tick_ns + 300, .{
+        .live_pose = snapshot.live_pose,
+    });
+    try supervisor.publishMessage(runtime_bus, "modeld", .model_v2, tick_ns + 400, .{
+        .model_v2 = snapshot.model_v2,
+    });
+    try supervisor.publishMessage(runtime_bus, "selfdrived", .controls_state, tick_ns + 500, .{
+        .controls_state = snapshot.controls_state,
+    });
+    try supervisor.publishMessage(runtime_bus, "camerad", .road_camera_state, tick_ns + 600, .{
+        .road_camera_state = snapshot.road_camera_state,
+    });
 }
 
 fn transitionIfNeeded(
@@ -1084,4 +1162,22 @@ test "camera degradation lowers playback schema fidelity" {
 
     try std.testing.expectEqual(@as(u16, 1280), playback.snapshot.road_camera_state.width);
     try std.testing.expect(playback.snapshot.road_camera_state.lane_confidence <= 0.48);
+}
+
+test "simulate step publishes schema messages onto the runtime bus" {
+    var state = try initSimulationState();
+    _ = try simulateStep(&state, builtin_steps[0]);
+
+    try std.testing.expectEqual(@as(usize, 14), state.bus.totalPublished());
+    const latest = state.bus.latest().?;
+    try std.testing.expectEqualStrings("camerad", latest.service_id);
+    try std.testing.expectEqual(message.Topic.road_camera_state, latest.topic);
+
+    switch (latest.payload) {
+        .road_camera_state => |camera| {
+            try std.testing.expectEqual(@as(u32, 0), camera.frame_id);
+            try std.testing.expectEqualStrings("boot-rollout", camera.scene_tag);
+        },
+        else => return error.UnexpectedPayloadKind,
+    }
 }

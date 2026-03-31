@@ -71,6 +71,16 @@ pub fn run(args: []const []const u8) !void {
         return;
     }
 
+    if (std.mem.eql(u8, command, "message-bus")) {
+        try renderMessageBus(stdout, args);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "message-bus-trace")) {
+        try renderMessageBusTrace(stdout, args);
+        return;
+    }
+
     if (std.mem.eql(u8, command, "replay")) {
         try renderReplay(stdout, args);
         return;
@@ -200,6 +210,22 @@ fn renderPlaybackSchemaTrace(writer: anytype, args: []const []const u8) !void {
     try virtual_hardware.renderPlaybackSchemaTrace(writer, gpa.allocator(), scenario_path);
 }
 
+fn renderMessageBus(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const scenario_path = if (args.len > 2) args[2] else null;
+    try virtual_hardware.renderMessageBus(writer, gpa.allocator(), scenario_path);
+}
+
+fn renderMessageBusTrace(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const scenario_path = if (args.len > 2) args[2] else null;
+    try virtual_hardware.renderMessageBusTrace(writer, gpa.allocator(), scenario_path);
+}
+
 fn renderReplay(writer: anytype, args: []const []const u8) !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
@@ -227,5 +253,5 @@ fn renderRoadmap(writer: anytype) !void {
 
 fn renderHelp(writer: anytype) !void {
     try writer.print("Usage: zig build run -- <command>\n", .{});
-    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, playback, playback-trace, playback-schema, playback-schema-trace, replay, replay-trace, roadmap, help\n", .{});
+    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, playback, playback-trace, playback-schema, playback-schema-trace, message-bus, message-bus-trace, replay, replay-trace, roadmap, help\n", .{});
 }

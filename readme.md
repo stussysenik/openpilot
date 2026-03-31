@@ -31,13 +31,15 @@ The initial rewrite foundation is in place:
 - a Zig workspace builds and runs on Zig `0.15.2`
 - the major source domains are mapped into `common`, `cereal`, `system`, and `selfdrive`
 - the runtime now includes explicit service descriptors, health transitions, and a typed event bus
+- Bun is now the default package manager and script runner for tooling and release automation
 - virtual hardware can now be simulated locally without a car, using Zig for execution, Common Lisp for scenarios, and Elixir for telemetry summaries
 - the simulator now models stream-level CAN traffic, camera frame delivery, and GPS quality instead of only boolean faults
 - `cereal` now defines shared playback schemas for `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState`
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
+- the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
-- the CLI can report rewrite inventory, service inventory, runtime health, event stream, payload schemas, and roadmap status
+- the CLI can report rewrite inventory, service inventory, runtime health, event streams, message buses, payload schemas, and roadmap status
 - semantic-release and conventional commit tooling are configured for `main`
 - progress is tracked in [progress.md](progress.md)
 
@@ -90,28 +92,32 @@ zig build run -- playback
 zig build run -- playback-trace
 zig build run -- playback-schema
 zig build run -- playback-schema-trace
+zig build run -- message-bus
+zig build run -- message-bus-trace
 zig build run -- replay
 zig build run -- replay-trace
 zig build run -- roadmap
-npm install
-npm run sim:export
-npm run sim:run
-npm run sim:telemetry
-npm run sim:playback
-npm run sim:playback-summary
-npm run sim:schema
-npm run sim:schema-summary
-npm run runtime:launch-plan
-npm run runtime:launch
-npm run replay:run
-npm run replay:summary
-npm run docs:sync
-npm run release:dry
+bun install
+bun run sim:export
+bun run sim:run
+bun run sim:telemetry
+bun run sim:playback
+bun run sim:playback-summary
+bun run sim:schema
+bun run sim:schema-summary
+bun run sim:bus
+bun run sim:bus-summary
+bun run runtime:launch-plan
+bun run runtime:launch
+bun run replay:run
+bun run replay:summary
+bun run docs:sync
+bun run release:dry
 ```
 
 ## Commit And Release Flow
 
-This repository uses conventional commits and semantic-release.
+This repository uses conventional commits, Bun-based scripts, and semantic-release.
 
 Use commit messages such as:
 
@@ -130,8 +136,8 @@ Release automation lives in:
 
 The repository now maintains generated runtime metadata alongside hand-written docs:
 
-- `npm run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
-- the generated ledger captures current runtime overview, launch plan, validation summaries, recent commits, and milestone tags
+- `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
+- the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, validation summaries, recent commits, and milestone tags
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
 
 ## Documentation
@@ -148,6 +154,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub for runtime launch demos
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
 - [tools/elixir/playback_summary.exs](tools/elixir/playback_summary.exs): Elixir playback summarizer for encoded frame traces
+- [tools/elixir/message_bus_summary.exs](tools/elixir/message_bus_summary.exs): Elixir runtime message-bus summarizer for simulator service traffic
 - [tools/elixir/schema_summary.exs](tools/elixir/schema_summary.exs): Elixir playback schema summarizer for source-shaped message traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
 - [tools/elixir/doc_sync.exs](tools/elixir/doc_sync.exs): Elixir-generated ledger and hyperdata sync

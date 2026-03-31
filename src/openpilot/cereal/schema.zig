@@ -1,5 +1,4 @@
 const std = @import("std");
-const message = @import("message.zig");
 
 pub const SensorState = enum(u8) {
     nominal = 0,
@@ -31,15 +30,6 @@ pub const CanFrameKind = enum {
             .model_v2 => "modelV2",
             .controls_state => "controlsState",
             .device_state => "deviceState",
-        };
-    }
-
-    pub fn topic(self: CanFrameKind) message.Topic {
-        return switch (self) {
-            .car_state => .car_state,
-            .model_v2 => .model_v2,
-            .controls_state => .controls_state,
-            .device_state => .device_state,
         };
     }
 };

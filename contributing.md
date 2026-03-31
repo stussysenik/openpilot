@@ -23,8 +23,8 @@ Preferred examples:
 ```bash
 zig build
 zig build test
-npm install
-npm run release:dry
+bun install
+bun run release:dry
 ```
 
 ## Release Notes

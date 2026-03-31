@@ -26,13 +26,14 @@ Rebuild the runtime spine of the referenced openpilot fork in Zig without preten
 The current bus is used to:
 
 - publish supervisor transitions
+- publish simulator-generated `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState` messages per tick
 - keep per-topic event counts without allocation-heavy plumbing
 - expose a CLI-visible event stream for rewrite inspection
 
 The schema layer is used to:
 
 - define shared `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState` playback contracts
-- keep simulator playback and future runtime publications aligned to one typed contract surface
+- keep simulator playback and runtime bus publications aligned to one typed contract surface
 - separate source-shaped messages from the lower-level encoded frame transport used for playback traces
 
 ### 4. Virtual Hardware Before Real Hardware
@@ -53,6 +54,7 @@ The simulator has now moved one step closer to real hardware semantics:
 - control guardrails clamp planner intent when stream quality drops
 - deterministic encoded CAN frames are emitted for `carState`, `modelV2`, `controlsState`, and `deviceState`
 - schema-level `roadCameraState` playback now carries scene tag, resolution, lane confidence, and exposure metadata
+- the virtual runtime now publishes those same schema snapshots onto the shared message bus so simulator runs expose actual service/topic traffic
 
 ### 5. Simulator-First Control
 
@@ -82,3 +84,4 @@ That now includes generated outputs as well:
 - `docs/ledger.md` for human-readable runtime and git-state snapshots
 - `docs/hyperdata.json` for machine-readable repository metadata
 - `tools/elixir/doc_sync.exs` as the single command that refreshes both
+- Bun as the default script runner for validation, release automation, and generated-doc sync

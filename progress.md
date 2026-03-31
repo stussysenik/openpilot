@@ -1,6 +1,6 @@
 # openpilot-zig Progress
 
-Last updated: 2026-03-31
+Last updated: 2026-04-01
 
 ## Legend
 
@@ -16,15 +16,15 @@ Last updated: 2026-03-31
 | --- | --- | --- |
 | Repository bootstrap | validated | Zig workspace, docs, and release automation are present |
 | `common` | scaffolded | configuration and shared runtime types exist |
-| `cereal` | in-progress | typed message surface now includes an in-memory event bus and shared playback schema contracts |
+| `cereal` | in-progress | typed message surface now includes an in-memory event bus, shared playback schema contracts, and runtime bus payload publication |
 | `system/manager` | in-progress | service descriptors, health states, event publication, and process launch hooks exist |
-| `system/hardware` | in-progress | virtual hardware simulator now models stream quality plus schema-backed CAN frame and road-camera playback |
+| `system/hardware` | in-progress | virtual hardware simulator now models stream quality plus schema-backed CAN frame, road-camera playback, and per-service runtime message traffic |
 | `selfdrive/control` | in-progress | replay analysis and risk scoring now run over virtual hardware scenarios with stream-based planner guardrails |
 | `selfdrive/location` | planned | no localization pipeline yet |
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
-| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, payload playback, schema inspection, and simulation commands |
-| `tools/elixir` | in-progress | simulator, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies |
+| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, payload playback, schema inspection, runtime message-bus inspection, and simulation commands |
+| `tools/elixir` | in-progress | simulator, message-bus, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies |
 | `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
 
 ## Phase Tracker
@@ -40,14 +40,15 @@ Last updated: 2026-03-31
 ## Immediate Next Steps
 
 1. Expand the launch demo from short-lived child processes into long-running supervised daemons.
-2. Publish the new `cereal` schema snapshots onto runtime messaging boundaries instead of keeping them simulator-local.
+2. Bridge the current runtime message bus from in-process simulation into source-compatible transport boundaries.
 3. Expand the replay runner from scalar commands into planner and actuator state models.
-4. Keep generated ledger and hyperdata outputs in sync with every runtime milestone.
-5. Map simulator schema traces onto source-compatible service and transport boundaries.
+4. Add a richer simulator operator surface on top of the message bus so scenarios become easier to inspect than raw terminal traces.
+5. Keep generated ledger and hyperdata outputs in sync with every runtime milestone.
 
 ## Decisions
 
 - The rewrite is module-by-module, not a flag-day port.
 - `common`, `cereal`, and `system/manager` are treated as prerequisites for all vehicle-facing work.
 - Commit history is expected to stay conventional-commit compliant so semantic-release can infer versions.
+- Bun is the default package manager and script runner for repository tooling.
 - Generated docs in `docs/ledger.md` and `docs/hyperdata.json` should be refreshed whenever runtime behavior or milestone tags change.

@@ -197,15 +197,40 @@ pub const Supervisor = struct {
     }
 
     fn publish(self: *Supervisor, bus: anytype, managed: *const ManagedService, payload_hint: []const u8) void {
-        self.next_sequence += 1;
+        const sequence = self.nextSequence();
         bus.publish(.{
-            .sequence = self.next_sequence,
+            .sequence = sequence,
             .timestamp_ns = managed.last_transition_ns,
             .service_id = managed.descriptor.id,
             .topic = managed.descriptor.topic,
             .state = managed.state,
-            .payload_hint = payload_hint,
+            .payload = .{ .hint = payload_hint },
         });
+    }
+
+    pub fn publishMessage(
+        self: *Supervisor,
+        bus: anytype,
+        service_id: []const u8,
+        topic: message.Topic,
+        timestamp_ns: i128,
+        payload: message.Payload,
+    ) !void {
+        const managed = self.lookup(service_id) orelse return error.UnknownService;
+        const sequence = self.nextSequence();
+        bus.publish(.{
+            .sequence = sequence,
+            .timestamp_ns = timestamp_ns,
+            .service_id = service_id,
+            .topic = topic,
+            .state = managed.state,
+            .payload = payload,
+        });
+    }
+
+    fn nextSequence(self: *Supervisor) u64 {
+        self.next_sequence += 1;
+        return self.next_sequence;
     }
 };
 
@@ -239,7 +264,7 @@ pub fn buildDemoRuntime() !DemoRuntime {
 
 pub fn snapshot() !RuntimeSnapshot {
     var demo = try buildDemoRuntime();
-    return demo.supervisor.snapshot(demo.bus.len());
+    return demo.supervisor.snapshot(demo.bus.totalPublished());
 }
 
 pub fn render(writer: anytype) !void {
@@ -335,7 +360,7 @@ pub fn renderLaunchDemo(
         }
     }
 
-    const final = supervisor.snapshot(runtime_bus.len());
+    const final = supervisor.snapshot(runtime_bus.totalPublished());
     try writer.print("\nFinal runtime health\n", .{});
     try supervisor.renderHealth(writer);
     try writer.print("\nFinal snapshot: ready {d}, degraded {d}, failed {d}, restarts {d}, events {d}\n", .{
@@ -370,6 +395,7 @@ test "boot supervisor readies the startup plan in order" {
 
     try std.testing.expectEqual(message.ServiceState.ready, try supervisor.stateOf("selfdrived"));
     try std.testing.expectEqual(@as(usize, startup_plan.len), runtime_bus.len());
+    try std.testing.expectEqual(@as(usize, startup_plan.len), runtime_bus.totalPublished());
 }
 
 test "selfdrived waits for dependencies before activation" {
@@ -384,7 +410,7 @@ test "selfdrived waits for dependencies before activation" {
 
 test "demo runtime publishes startup and degradation events" {
     var demo = try buildDemoRuntime();
-    const summary = demo.supervisor.snapshot(demo.bus.len());
+    const summary = demo.supervisor.snapshot(demo.bus.totalPublished());
 
     try std.testing.expectEqual(@as(usize, service.services.len), summary.total_services);
     try std.testing.expectEqual(@as(usize, 7), summary.ready_services);

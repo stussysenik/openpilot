@@ -2,6 +2,7 @@
   "name": "openpilot-zig",
   "private": true,
   "version": "0.0.0-development",
+  "packageManager": "bun@1.1.32",
   "description": "Zig rewrite foundation for the stussysenik/openpilot fork.",
   "engines": {
     "node": ">=20.8.1"
@@ -22,6 +23,9 @@
     "sim:schema": "zig build run -- playback-schema tools/scenarios/virtual_commute.csv",
     "sim:schema-trace": "zig build run -- playback-schema-trace tools/scenarios/virtual_commute.csv",
     "sim:schema-summary": "zig build run -- playback-schema-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/schema_summary.exs",
+    "sim:bus": "zig build run -- message-bus tools/scenarios/virtual_commute.csv",
+    "sim:bus-trace": "zig build run -- message-bus-trace tools/scenarios/virtual_commute.csv",
+    "sim:bus-summary": "zig build run -- message-bus-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/message_bus_summary.exs",
     "runtime:launch-plan": "zig build run -- launch-plan",
     "runtime:launch": "zig build run -- launch-demo",
     "replay:run": "zig build run -- replay tools/scenarios/virtual_commute.csv",

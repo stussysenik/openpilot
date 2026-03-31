@@ -10,10 +10,10 @@
 | Source path | Role in source fork | Zig rewrite target |
 | --- | --- | --- |
 | `common` | shared utilities, params, timing, helpers | `src/openpilot/common` |
-| `cereal` | message schemas, playback contracts, and service definitions | `src/openpilot/cereal` |
+| `cereal` | message schemas, runtime bus payloads, playback contracts, and service definitions | `src/openpilot/cereal` |
 | `system/manager` | runtime supervision | `src/openpilot/system/manager.zig` |
 | `system/process` | child process launch hooks | `src/openpilot/system/process.zig` |
-| `system/hardware` | device abstractions, stream-quality simulator, and schema-backed frame playback | `src/openpilot/system/hardware/virtual.zig` |
+| `system/hardware` | device abstractions, stream-quality simulator, schema-backed frame playback, and simulator message publication | `src/openpilot/system/hardware/virtual.zig` |
 | `selfdrive/controls` | control logic | `src/openpilot/selfdrive/controller.zig` |
 | `selfdrive/locationd` | localization | `src/openpilot/selfdrive` |
 | `selfdrive/modeld` | model inference | `src/openpilot/selfdrive` |
