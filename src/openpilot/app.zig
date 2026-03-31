@@ -96,6 +96,11 @@ pub fn run(args: []const []const u8) !void {
         return;
     }
 
+    if (std.mem.eql(u8, command, "runtime-live-sse")) {
+        try renderRuntimeLiveSse(stdout, args);
+        return;
+    }
+
     if (std.mem.eql(u8, command, "roadmap")) {
         try renderRoadmap(stdout);
         return;
@@ -261,6 +266,14 @@ fn renderDashboardLiveSse(writer: anytype, args: []const []const u8) !void {
     try replay.renderDashboardLiveSse(writer, gpa.allocator(), scenario_path, speed);
 }
 
+fn renderRuntimeLiveSse(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const fail_service = if (args.len > 2) args[2] else null;
+    try manager.renderRuntimeLiveSse(writer, gpa.allocator(), fail_service);
+}
+
 fn renderRoadmap(writer: anytype) !void {
     try writer.print("Rewrite roadmap\n", .{});
     try writer.print("1. Stabilize the shared runtime primitives in `common` and `cereal`.\n", .{});
@@ -272,5 +285,5 @@ fn renderRoadmap(writer: anytype) !void {
 
 fn renderHelp(writer: anytype) !void {
     try writer.print("Usage: zig build run -- <command>\n", .{});
-    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, playback, playback-trace, playback-schema, playback-schema-trace, message-bus, message-bus-trace, replay, replay-trace, dashboard-live-sse, roadmap, help\n", .{});
+    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, playback, playback-trace, playback-schema, playback-schema-trace, message-bus, message-bus-trace, replay, replay-trace, dashboard-live-sse, runtime-live-sse, roadmap, help\n", .{});
 }

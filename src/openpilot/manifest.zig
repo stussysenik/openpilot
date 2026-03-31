@@ -66,7 +66,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "runtime",
         .status = .in_progress,
         .priority = 1,
-        .notes = "Deterministic service supervision now includes startup sequencing, runtime health snapshots, and process launch hooks.",
+        .notes = "Deterministic service supervision now includes startup sequencing, runtime health snapshots, process launch hooks, and a persistent daemon live stream with restart modeling.",
         .depends_on = &.{ "common", "cereal" },
     },
     .{
@@ -126,7 +126,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "tooling",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Native Zig diagnostics now include launch planning, process demos, payload playback, schema inspection, runtime message-bus inspection, and simulator dashboard inputs consumed by Bun snapshot views and a Zig runtime live feed.",
+        .notes = "Native Zig diagnostics now include launch planning, process demos, runtime daemon live streaming, payload playback, schema inspection, runtime message-bus inspection, and simulator/runtime dashboard inputs consumed by Bun.",
         .depends_on = &.{ "common", "system/manager" },
     },
 };

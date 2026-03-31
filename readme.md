@@ -37,7 +37,8 @@ The initial rewrite foundation is in place:
 - `cereal` now defines shared playback schemas for `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState`
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
-- Bun now serves a local simulator dashboard for snapshot inspection, Zig runtime SSE streaming, risk state, and per-service message inspection
+- the runtime now supports persistent supervised daemon stubs with restart and dependency-loss modeling through a dedicated Zig SSE stream
+- Bun now serves a local dashboard that can switch between simulator replay and runtime-daemon live modes for risk state and per-service message inspection
 - the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
@@ -99,6 +100,7 @@ zig build run -- message-bus-trace
 zig build run -- replay
 zig build run -- replay-trace
 zig build run -- dashboard-live-sse tools/scenarios/virtual_commute.csv 4
+zig build run -- runtime-live-sse pandad
 zig build run -- roadmap
 bun install
 bun run sim:export
@@ -115,6 +117,7 @@ bun run sim:dashboard:snapshot
 bun run sim:dashboard:summary
 bun run runtime:launch-plan
 bun run runtime:launch
+bun run runtime:live
 bun run replay:run
 bun run replay:summary
 bun run docs:sync
@@ -144,6 +147,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 
 - `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
 - the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard capability summaries, validation summaries, recent commits, and milestone tags
+- dashboard metadata now records both simulator and runtime live modes, their stream sources, and the default runtime failure injection target
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
 
 ## Documentation
@@ -157,16 +161,16 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [docs/roadmap.md](docs/roadmap.md): staged migration plan
 - [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
 - [tools/scenarios/virtual_commute.csv](tools/scenarios/virtual_commute.csv): generated stream-level simulator scenario
-- [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub for runtime launch demos
+- [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub for runtime launch demos and daemon supervision
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
 - [tools/elixir/playback_summary.exs](tools/elixir/playback_summary.exs): Elixir playback summarizer for encoded frame traces
 - [tools/elixir/message_bus_summary.exs](tools/elixir/message_bus_summary.exs): Elixir runtime message-bus summarizer for simulator service traffic
 - [tools/elixir/schema_summary.exs](tools/elixir/schema_summary.exs): Elixir playback schema summarizer for source-shaped message traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
-- [tools/bun/sim_dashboard.ts](tools/bun/sim_dashboard.ts): Bun server and snapshot exporter for the simulator operator dashboard
-- [tools/dashboard/index.html](tools/dashboard/index.html): dashboard shell for scenario, risk, and message-bus inspection
-- [tools/dashboard/dashboard.js](tools/dashboard/dashboard.js): dashboard client for tick selection and runtime message inspection
-- [tools/dashboard/dashboard.css](tools/dashboard/dashboard.css): dashboard visual system for the simulator operator surface
+- [tools/bun/sim_dashboard.ts](tools/bun/sim_dashboard.ts): Bun server and snapshot exporter for simulator and runtime-daemon operator views
+- [tools/dashboard/index.html](tools/dashboard/index.html): dashboard shell for scenario, runtime, risk, and message-bus inspection
+- [tools/dashboard/dashboard.js](tools/dashboard/dashboard.js): dashboard client for tick selection and simulator/runtime live mode control
+- [tools/dashboard/dashboard.css](tools/dashboard/dashboard.css): dashboard visual system for the simulator and runtime operator surface
 - [tools/elixir/doc_sync.exs](tools/elixir/doc_sync.exs): Elixir-generated ledger and hyperdata sync
 
 ## Source Reference

@@ -36,6 +36,12 @@ The schema layer is used to:
 - keep simulator playback and runtime bus publications aligned to one typed contract surface
 - separate source-shaped messages from the lower-level encoded frame transport used for playback traces
 
+The same supervision layer now also drives a persistent-daemon live path:
+
+- child processes can stay resident instead of exiting immediately after a demo launch
+- injected failures now exercise restart handling and dependency-loss propagation
+- the dashboard can watch runtime health move through ready, degraded, failed, and recovered states without relying on the simulator path
+
 ### 4. Virtual Hardware Before Real Hardware
 
 Without a car or device harness, the rewrite is still meaningful if the simulated boundaries are honest. The repository now treats virtual hardware as a first-class development mode:
@@ -85,4 +91,4 @@ That now includes generated outputs as well:
 - `docs/hyperdata.json` for machine-readable repository metadata
 - `tools/elixir/doc_sync.exs` as the single command that refreshes both
 - Bun as the default script runner for validation, release automation, and generated-doc sync
-- `tools/bun/sim_dashboard.ts` and `tools/dashboard/` as the current operator surface over simulator ticks and runtime bus traffic, with Bun proxying a Zig runtime SSE feed and summary output folded back into the generated ledger
+- `tools/bun/sim_dashboard.ts` and `tools/dashboard/` as the current operator surface over simulator ticks and runtime bus traffic, with Bun proxying both simulator replay SSE and persistent runtime-daemon SSE feeds and folding their metadata back into the generated ledger

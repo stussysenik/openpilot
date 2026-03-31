@@ -17,14 +17,14 @@ Last updated: 2026-04-01
 | Repository bootstrap | validated | Zig workspace, docs, and release automation are present |
 | `common` | scaffolded | configuration and shared runtime types exist |
 | `cereal` | in-progress | typed message surface now includes an in-memory event bus, shared playback schema contracts, and runtime bus payload publication |
-| `system/manager` | in-progress | service descriptors, health states, event publication, and process launch hooks exist |
+| `system/manager` | in-progress | service descriptors, health states, process launch hooks, and a persistent daemon supervision SSE path now exist |
 | `system/hardware` | in-progress | virtual hardware simulator now models stream quality plus schema-backed CAN frame, road-camera playback, and per-service runtime message traffic |
 | `selfdrive/control` | in-progress | replay analysis and risk scoring now run over virtual hardware scenarios with stream-based planner guardrails |
 | `selfdrive/location` | planned | no localization pipeline yet |
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
-| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, payload playback, schema inspection, runtime message-bus inspection, and simulation commands |
-| `tools/bun` | in-progress | simulator dashboard server, summary exporter, snapshot view, and Zig runtime SSE live feed now render ticks, risks, and per-service message traffic |
+| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, runtime daemon live SSE, payload playback, schema inspection, runtime message-bus inspection, and simulation commands |
+| `tools/bun` | in-progress | dashboard server, summary exporter, and operator view now switch between simulator replay and runtime-daemon live feeds while rendering risks and per-service traffic |
 | `tools/elixir` | in-progress | simulator, message-bus, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies |
 | `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
 
@@ -33,17 +33,17 @@ Last updated: 2026-04-01
 | Phase | Exit criteria | Status |
 | --- | --- | --- |
 | Foundation | build, test, docs, semantic-release, subsystem inventory | validated |
-| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream and payload modeling | in-progress |
+| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream and payload modeling, and daemon supervision live views | in-progress |
 | Vehicle control | planner inputs, controller outputs, replay tests | planned |
 | Hardware bridge | CAN, camera, sensor, watchdog integrations | planned |
 | Safety validation | simulator, log replay, hardware-in-loop checks | planned |
 
 ## Immediate Next Steps
 
-1. Expand the launch demo from short-lived child processes into long-running supervised daemons.
+1. Publish source-shaped payloads from the runtime-daemon supervision path instead of lifecycle hints only.
 2. Bridge the current runtime message bus from in-process simulation into source-compatible transport boundaries.
-3. Bridge the Zig runtime SSE dashboard feed into persistent supervised daemons.
-4. Expand the replay runner from scalar commands into planner and actuator state models.
+3. Expand the replay runner from scalar commands into planner and actuator state models.
+4. Replace the Elixir daemon stubs with longer-lived service workers that exercise richer per-service behavior.
 5. Keep generated ledger and hyperdata outputs in sync with every runtime milestone, including dashboard capabilities.
 
 ## Decisions

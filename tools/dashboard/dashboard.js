@@ -5,6 +5,8 @@ const state = {
   streaming: false,
   liveComplete: false,
   liveTicks: [],
+  liveMeta: null,
+  liveMode: "simulator",
   liveSource: null,
 };
 
@@ -16,6 +18,7 @@ const serviceGrid = document.querySelector("#service-grid");
 const refreshButton = document.querySelector("#refresh-button");
 const playButton = document.querySelector("#play-button");
 const liveButton = document.querySelector("#live-button");
+const liveModeButtons = [...document.querySelectorAll("[data-live-mode]")];
 const liveStatus = document.querySelector("#live-status");
 
 let playTimer = null;
@@ -57,6 +60,14 @@ liveButton.addEventListener("click", () => {
   startLiveRun();
 });
 
+liveModeButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    if (state.streaming) return;
+    state.liveMode = button.dataset.liveMode;
+    render();
+  });
+});
+
 function chipClass(value) {
   switch (value) {
     case "nominal":
@@ -93,6 +104,7 @@ function visibleTicks() {
 function resetLiveState() {
   state.liveTicks = [];
   state.liveComplete = false;
+  state.liveMeta = null;
 }
 
 function setLiveStatus(text, tone) {
@@ -116,17 +128,21 @@ function startLiveRun() {
   resetLiveState();
   state.streaming = true;
   state.selectedTick = 0;
-  setLiveStatus("Live run connecting", "live");
+  setLiveStatus(`${liveLabel(state.liveMode)} connecting`, "live");
   render();
 
-  const source = new EventSource("/api/live");
+  const params = new URLSearchParams({ source: state.liveMode });
+  const source = new EventSource(`/api/live?${params.toString()}`);
   state.liveSource = source;
 
   source.addEventListener("reset", (event) => {
     const payload = JSON.parse(event.data);
     resetLiveState();
+    state.liveMeta = payload;
+    state.liveMode = payload.source === "runtimeDaemonSupervisor" ? "runtime" : "simulator";
     state.streaming = true;
-    setLiveStatus(`Live run ${payload.totalTicks} ticks at ${payload.speed}x`, "live");
+    const speedMeta = typeof payload.speed === "number" ? ` at ${payload.speed}x` : "";
+    setLiveStatus(`${liveLabel(state.liveMode)} ${payload.totalTicks} ticks${speedMeta}`, "live");
     render();
   });
 
@@ -146,7 +162,7 @@ function startLiveRun() {
       state.liveSource.close();
       state.liveSource = null;
     }
-    setLiveStatus(`Live complete · ${payload.totalTicks} ticks`, "complete");
+    setLiveStatus(`${liveLabel(state.liveMode)} complete · ${payload.totalTicks} ticks`, "complete");
     render();
   });
 
@@ -165,7 +181,12 @@ function startLiveRun() {
 function syncPlayback() {
   const ticks = visibleTicks();
   playButton.disabled = state.streaming || ticks.length < 2;
-  liveButton.textContent = state.streaming ? "Stop Live Run" : "Start Live Run";
+  liveButton.textContent = state.streaming ? `Stop ${liveLabel(state.liveMode)}` : `Start ${liveLabel(state.liveMode)}`;
+  liveModeButtons.forEach((button) => {
+    const active = button.dataset.liveMode === state.liveMode;
+    button.setAttribute("aria-pressed", `${active}`);
+    button.disabled = state.streaming;
+  });
 
   if (state.streaming && state.playing) {
     state.playing = false;
@@ -209,6 +230,9 @@ function renderSummary() {
   const { busSummary, schemaSummary, replaySummary, scenarioName, generatedAt } = state.data;
 
   if (state.streaming || state.liveComplete || state.liveTicks.length > 0) {
+    const liveMode = state.liveMeta?.source === "runtimeDaemonSupervisor" ? "runtime" : state.liveMode;
+    const liveScenarioName = state.liveMeta?.scenarioName ?? scenarioName;
+    const liveTotalTicks = state.liveMeta?.totalTicks ?? state.data.ticks.length;
     const lastTick = ticks.at(-1);
     const interventionTicks = ticks.filter((tick) => tick.risk === "intervention").length;
     const cautionTicks = ticks.filter((tick) => tick.risk === "caution").length;
@@ -219,7 +243,7 @@ function renderSummary() {
     ).length;
 
     summaryGrid.innerHTML = [
-      card("Scenario", scenarioName, `${ticks.length}/${state.data.ticks.length} ticks · ${state.streaming ? "live run" : "live replay"}`),
+      card("Scenario", liveScenarioName, `${ticks.length}/${liveTotalTicks} ticks · ${state.streaming ? liveLabel(liveMode) : `${liveLabel(liveMode)} replay`}`),
       card("Published Frames", compactNumber.format(lastTick?.publishedFrames ?? 0), `${compactNumber.format(lastTick?.busFrameCount ?? 0)} frames on current tick`),
       card("Risk Ticks", compactNumber.format(interventionTicks), `${compactNumber.format(cautionTicks)} caution, ${compactNumber.format(nominalTicks)} nominal`),
       card("Guardrails", compactNumber.format(guardrailTicks), `${compactNumber.format(failedTicks)} failed-device ticks seen`),
@@ -340,6 +364,10 @@ function render() {
   renderTimeline();
   renderDetail();
   syncPlayback();
+}
+
+function liveLabel(mode) {
+  return mode === "runtime" ? "Runtime Live" : "Simulator Live";
 }
 
 async function boot() {

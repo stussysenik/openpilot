@@ -13,13 +13,31 @@
           <p class="eyebrow">Simulator Console</p>
           <h1>openpilot-zig runtime dashboard</h1>
           <p class="hero-copy">
-            Scenario ticks, service traffic, and control state rendered from the shared runtime
-            message bus.
+            Scenario playback and supervised runtime daemons rendered through the shared runtime
+            message bus and live Zig SSE streams.
           </p>
         </div>
         <div class="hero-side">
           <div class="hero-actions">
-            <button id="live-button" class="live-button" type="button">Start Live Run</button>
+            <div class="live-mode-group" role="group" aria-label="Live source">
+              <button
+                data-live-mode="simulator"
+                class="live-mode-button"
+                type="button"
+                aria-pressed="true"
+              >
+                Simulator
+              </button>
+              <button
+                data-live-mode="runtime"
+                class="live-mode-button"
+                type="button"
+                aria-pressed="false"
+              >
+                Runtime
+              </button>
+            </div>
+            <button id="live-button" class="live-button" type="button">Start Simulator Live</button>
             <button id="play-button" class="play-button" type="button">Play Snapshot</button>
             <button id="refresh-button" class="refresh-button" type="button">Refresh Snapshot</button>
           </div>

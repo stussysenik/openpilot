@@ -86,6 +86,7 @@ type TickView = {
 };
 
 type SummaryValue = number | string | string[];
+type LiveSource = "simulator" | "runtime";
 
 type DashboardData = {
   generatedAt: string;
@@ -105,6 +106,7 @@ const configuredLiveSpeed = Number.parseFloat(process.env.LIVE_SPEED ?? "4");
 const defaultLiveSpeed = Number.isFinite(configuredLiveSpeed) && configuredLiveSpeed > 0
   ? configuredLiveSpeed
   : 4;
+const defaultRuntimeFailService = process.env.RUNTIME_FAIL_SERVICE ?? "pandad";
 const host = process.env.HOST ?? "127.0.0.1";
 
 function usage(): string {
@@ -259,6 +261,38 @@ function round(value: number, digits = 2): number {
   return Math.round(value * factor) / factor;
 }
 
+function normalizeLiveSource(value: string | null): LiveSource {
+  return value === "runtime" ? "runtime" : "simulator";
+}
+
+function buildLiveCommand(
+  source: LiveSource,
+  scenarioPath: string,
+  speed: number,
+  failService: string,
+): string[] {
+  if (source === "runtime") {
+    return [
+      "zig",
+      "build",
+      "run",
+      "--",
+      "runtime-live-sse",
+      failService,
+    ];
+  }
+
+  return [
+    "zig",
+    "build",
+    "run",
+    "--",
+    "dashboard-live-sse",
+    scenarioPath,
+    `${speed}`,
+  ];
+}
+
 function renderSummary(data: DashboardData): string {
   const peakBusFrames = Math.max(...data.ticks.map((tick) => tick.busFrameCount), 0);
   const peakDegradedServices = Math.max(...data.ticks.map((tick) => tick.degradedServices), 0);
@@ -284,7 +318,11 @@ function renderSummary(data: DashboardData): string {
     `risk_states=${riskStates.join(",")}`,
     `notable_notes=${notableNotes.join(",")}`,
     `streaming_operator_surface=true`,
-    `live_source=zigRuntimeStream`,
+    `live_modes=simulator,runtime`,
+    `simulator_live_source=zigRuntimeStream`,
+    `runtime_live_source=runtimeDaemonSupervisor`,
+    `runtime_fail_service_default=${defaultRuntimeFailService}`,
+    `runtime_supervision_surface=true`,
     `live_speed_default=${round(defaultLiveSpeed, 1)}`,
   ];
 
@@ -470,19 +508,13 @@ const server = Bun.serve({
     }
 
     if (url.pathname === "/api/live") {
+      const source = normalizeLiveSource(url.searchParams.get("source"));
       const requestedSpeed = Number.parseFloat(url.searchParams.get("speed") ?? `${defaultLiveSpeed}`);
       const speed = Number.isFinite(requestedSpeed) && requestedSpeed > 0
         ? requestedSpeed
         : defaultLiveSpeed;
-      const proc = Bun.spawn([
-        "zig",
-        "build",
-        "run",
-        "--",
-        "dashboard-live-sse",
-        scenarioPath,
-        `${speed}`,
-      ], {
+      const failService = url.searchParams.get("failService") ?? defaultRuntimeFailService;
+      const proc = Bun.spawn(buildLiveCommand(source, scenarioPath, speed, failService), {
         cwd: repoRoot,
         stdout: "pipe",
         stderr: "ignore",

@@ -8,11 +8,10 @@
 
 ## Phase 2: Runtime
 
-- replace the demo supervisor with real process descriptors and execution hooks
-- turn the current short-lived launch demo into persistent supervision with restart loops
-- persist service health states and restart policy decisions
+- replace the daemon stubs with richer long-running workers that publish source-shaped payloads
+- persist service health states and restart policy decisions across supervised daemon restarts
 - bridge the current typed message bus and playback schemas to source-compatible messaging boundaries
-- bridge the current Zig runtime SSE operator surface into persistent supervision and runtime transport boundaries
+- bridge the persistent runtime SSE operator surface into runtime transport boundaries beyond local hints
 
 ## Phase 3: Control Path
 

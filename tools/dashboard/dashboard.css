@@ -65,6 +65,7 @@ body {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .eyebrow {
@@ -106,7 +107,8 @@ h3 {
 
 .refresh-button,
 .play-button,
-.live-button {
+.live-button,
+.live-mode-button {
   border: 0;
   border-radius: 999px;
   padding: 14px 20px;
@@ -130,6 +132,25 @@ h3 {
   color: var(--nominal);
 }
 
+.live-mode-group {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(17, 32, 36, 0.08);
+}
+
+.live-mode-button {
+  padding-inline: 16px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.live-mode-button[aria-pressed="true"] {
+  background: rgba(17, 32, 36, 0.92);
+  color: #fffdf7;
+}
+
 .refresh-button:hover {
   transform: translateY(-1px);
   background: #172c31;
@@ -145,9 +166,15 @@ h3 {
   background: rgba(45, 124, 100, 0.2);
 }
 
+.live-mode-button:hover {
+  transform: translateY(-1px);
+  background: rgba(17, 32, 36, 0.12);
+}
+
 .refresh-button:disabled,
 .play-button:disabled,
-.live-button:disabled {
+.live-button:disabled,
+.live-mode-button:disabled {
   opacity: 0.58;
   cursor: default;
   transform: none;

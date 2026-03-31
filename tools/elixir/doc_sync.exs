@@ -138,7 +138,7 @@ defmodule OpenpilotZig.DocSync do
     |> Enum.into(%{})
   end
 
-  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes", "notable_scenes", "risk_states", "services"] do
+  defp parse_value(key, value) when key in ["anomaly_notes", "live_modes", "notable_notes", "notable_scenes", "risk_states", "services"] do
     if value == "" do
       []
     else

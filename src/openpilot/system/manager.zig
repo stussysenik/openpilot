@@ -385,6 +385,388 @@ fn renderExecutionOutput(writer: anytype, execution: process.ExecutionResult) !v
     }
 }
 
+pub fn renderRuntimeLiveSse(
+    writer: anytype,
+    allocator: std.mem.Allocator,
+    fail_service: ?[]const u8,
+) !void {
+    var runtime_bus = event_bus.RuntimeBus.init();
+    var supervisor = Supervisor.init();
+    var children: [startup_plan.len]?process.PersistentChild = [_]?process.PersistentChild{null} ** startup_plan.len;
+    defer cleanupPersistentChildren(&children, allocator);
+
+    const injected_service = fail_service orelse "pandad";
+    const total_ticks = startup_plan.len + 3;
+    try renderSseEvent(writer, "reset", .{
+        .scenarioName = "runtime-daemons",
+        .scenarioPath = "runtime-daemons",
+        .totalTicks = total_ticks,
+        .speed = 1.0,
+        .source = "runtimeDaemonSupervisor",
+        .failService = injected_service,
+    });
+
+    var previous_sequence: u64 = 0;
+    var timestamp_ns: i128 = 1_000_000;
+
+    for (startup_plan, 0..) |entry, index| {
+        const descriptor = service.descriptorFor(entry) orelse return error.UnknownService;
+        const mode_override: ?[]const u8 = if (std.mem.eql(u8, injected_service, descriptor.id)) "daemon-fail" else "daemon";
+        children[index] = try process.spawnPersistent(allocator, descriptor.launch, mode_override);
+
+        var note_buffer: [96]u8 = undefined;
+        const child = &children[index].?;
+        const note = try std.fmt.bufPrint(&note_buffer, "{s} daemon ready pid={d}", .{
+            descriptor.id,
+            child.pid(),
+        });
+
+        try supervisor.activate(descriptor.id, timestamp_ns, &runtime_bus, "daemon launched");
+        try supervisor.publishMessage(&runtime_bus, descriptor.id, descriptor.topic, timestamp_ns + 100, .{
+            .hint = note,
+        });
+        try renderRuntimeTickSse(
+            writer,
+            &supervisor,
+            runtime_bus,
+            previous_sequence,
+            index,
+            total_ticks,
+            timestamp_ns,
+            note,
+        );
+        previous_sequence = @as(u64, @intCast(runtime_bus.totalPublished()));
+        timestamp_ns += 1_000_000;
+        std.Thread.sleep(60 * std.time.ns_per_ms);
+    }
+
+    try publishHeartbeatSweep(&supervisor, &runtime_bus, timestamp_ns, "daemon heartbeat sweep");
+    try renderRuntimeTickSse(
+        writer,
+        &supervisor,
+        runtime_bus,
+        previous_sequence,
+        startup_plan.len,
+        total_ticks,
+        timestamp_ns,
+        "steady-state heartbeat sweep",
+    );
+    previous_sequence = @as(u64, @intCast(runtime_bus.totalPublished()));
+    timestamp_ns += 1_000_000;
+    std.Thread.sleep(260 * std.time.ns_per_ms);
+
+    const failing_index = indexOfStartupService(injected_service) orelse return error.UnknownService;
+    var term_buffer: [32]u8 = undefined;
+    if (children[failing_index]) |*child| {
+        const term = try child.wait();
+        const term_label = process.termLabel(term, &term_buffer);
+        child.deinit(allocator);
+        children[failing_index] = null;
+
+        var failure_note_buffer: [128]u8 = undefined;
+        const failure_note = try std.fmt.bufPrint(&failure_note_buffer, "{s} daemon exited {s}", .{
+            injected_service,
+            term_label,
+        });
+        try supervisor.fail(injected_service, timestamp_ns, &runtime_bus, "daemon exited with failure");
+        try cascadeDependencyLoss(&supervisor, &runtime_bus, timestamp_ns + 100, injected_service);
+        try renderRuntimeTickSse(
+            writer,
+            &supervisor,
+            runtime_bus,
+            previous_sequence,
+            startup_plan.len + 1,
+            total_ticks,
+            timestamp_ns,
+            failure_note,
+        );
+        previous_sequence = @as(u64, @intCast(runtime_bus.totalPublished()));
+        timestamp_ns += 1_000_000;
+        std.Thread.sleep(160 * std.time.ns_per_ms);
+    }
+
+    const failing_descriptor = service.descriptorFor(injected_service) orelse return error.UnknownService;
+    children[failing_index] = try process.spawnPersistent(allocator, failing_descriptor.launch, "daemon");
+    var recovery_note_buffer: [128]u8 = undefined;
+    const recovery_note = try std.fmt.bufPrint(&recovery_note_buffer, "{s} daemon restarted pid={d}", .{
+        injected_service,
+        children[failing_index].?.pid(),
+    });
+    try supervisor.activate(injected_service, timestamp_ns, &runtime_bus, "daemon restarted");
+    try recoverDependencyGraph(&supervisor, &runtime_bus, timestamp_ns + 100);
+    try publishHeartbeatSweep(&supervisor, &runtime_bus, timestamp_ns + 200, "post-restart heartbeat");
+    try renderRuntimeTickSse(
+        writer,
+        &supervisor,
+        runtime_bus,
+        previous_sequence,
+        startup_plan.len + 2,
+        total_ticks,
+        timestamp_ns,
+        recovery_note,
+    );
+
+    try renderSseEvent(writer, "complete", .{
+        .scenarioName = "runtime-daemons",
+        .totalTicks = total_ticks,
+        .publishedFrames = runtime_bus.totalPublished(),
+        .source = "runtimeDaemonSupervisor",
+    });
+}
+
+fn cleanupPersistentChildren(children: []?process.PersistentChild, allocator: std.mem.Allocator) void {
+    for (children) |*maybe_child| {
+        if (maybe_child.*) |*child| {
+            _ = child.stop() catch {};
+            child.deinit(allocator);
+            maybe_child.* = null;
+        }
+    }
+}
+
+fn publishHeartbeatSweep(
+    supervisor: *Supervisor,
+    runtime_bus: *event_bus.RuntimeBus,
+    timestamp_ns: i128,
+    label: []const u8,
+) !void {
+    for (supervisor.services, 0..) |managed, index| {
+        if (managed.state == .bootstrapping) continue;
+        try supervisor.publishMessage(runtime_bus, managed.descriptor.id, managed.descriptor.topic, timestamp_ns + @as(i128, @intCast(index)), .{
+            .hint = label,
+        });
+    }
+}
+
+fn cascadeDependencyLoss(
+    supervisor: *Supervisor,
+    runtime_bus: *event_bus.RuntimeBus,
+    timestamp_ns: i128,
+    failed_service: []const u8,
+) !void {
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (startup_plan, 0..) |entry, index| {
+            const descriptor = service.descriptorFor(entry) orelse return error.UnknownService;
+            const current_state = try supervisor.stateOf(entry);
+            if (current_state == .bootstrapping or current_state == .failed) continue;
+            if (!hasUnavailableDependency(supervisor, descriptor)) continue;
+
+            const target_state: message.ServiceState = if (std.mem.eql(u8, entry, "selfdrived")) .failed else .degraded;
+            if (current_state == target_state) continue;
+
+            const note = if (std.mem.eql(u8, failed_service, "pandad"))
+                "critical dependency lost"
+            else
+                "dependency lost";
+
+            switch (target_state) {
+                .ready => unreachable,
+                .degraded => try supervisor.degrade(entry, timestamp_ns + @as(i128, @intCast(index)), runtime_bus, note),
+                .failed => try supervisor.fail(entry, timestamp_ns + @as(i128, @intCast(index)), runtime_bus, note),
+                .bootstrapping => unreachable,
+            }
+            changed = true;
+        }
+    }
+}
+
+fn recoverDependencyGraph(
+    supervisor: *Supervisor,
+    runtime_bus: *event_bus.RuntimeBus,
+    timestamp_ns: i128,
+) !void {
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (startup_plan, 0..) |entry, index| {
+            const current_state = try supervisor.stateOf(entry);
+            if (current_state == .ready) continue;
+
+            supervisor.ensureDependenciesReady(entry) catch continue;
+            try supervisor.activate(entry, timestamp_ns + @as(i128, @intCast(index)), runtime_bus, "dependency restored");
+            changed = true;
+        }
+    }
+}
+
+fn hasUnavailableDependency(supervisor: *Supervisor, descriptor: *const service.ServiceDescriptor) bool {
+    for (descriptor.depends_on) |dependency| {
+        const dependency_state = supervisor.stateOf(dependency) catch return true;
+        if (dependency_state != .ready) return true;
+    }
+    return false;
+}
+
+fn indexOfStartupService(id: []const u8) ?usize {
+    for (startup_plan, 0..) |entry, index| {
+        if (std.mem.eql(u8, entry, id)) return index;
+    }
+    return null;
+}
+
+fn renderRuntimeTickSse(
+    writer: anytype,
+    supervisor: *Supervisor,
+    runtime_bus: event_bus.RuntimeBus,
+    previous_sequence: u64,
+    tick_index: usize,
+    total_ticks: usize,
+    tick_ns: i128,
+    note: []const u8,
+) !void {
+    var payload_buffers: [service.services.len][256]u8 = undefined;
+    var frames: [service.services.len]ServiceFrameView = undefined;
+    var frame_count: usize = 0;
+    var tick_frame_count: usize = 0;
+
+    var bus_index: usize = 0;
+    while (bus_index < runtime_bus.len()) : (bus_index += 1) {
+        const frame = runtime_bus.at(bus_index).?;
+        if (frame.sequence <= previous_sequence) continue;
+
+        tick_frame_count += 1;
+
+        const existing_index = findServiceFrameIndex(frames[0..frame_count], frame.service_id);
+        const target_index = existing_index orelse blk: {
+            const appended_index = frame_count;
+            frame_count += 1;
+            break :blk appended_index;
+        };
+
+        frames[target_index] = .{
+            .sequence = frame.sequence,
+            .timestampNs = frame.timestamp_ns,
+            .serviceId = frame.service_id,
+            .topic = message.topicName(frame.topic),
+            .state = frame.state.label(),
+            .payloadKind = message.payloadKindName(frame.payload),
+            .payloadSummary = message.payloadSummary(frame.payload, &payload_buffers[target_index]),
+            .tickMs = @as(u32, @intCast(@divTrunc(tick_ns, 1_000_000))),
+        };
+    }
+
+    sortServiceFrames(frames[0..frame_count]);
+
+    const runtime_snapshot = supervisor.snapshot(runtime_bus.totalPublished());
+    const tick = RuntimeDashboardTick{
+        .tickMs = @as(u32, @intCast(@divTrunc(tick_ns, 1_000_000))),
+        .note = note,
+        .risk = runtimeRiskLabel(runtime_snapshot),
+        .canState = sensorStateLabel(try supervisor.stateOf("pandad")),
+        .cameraState = sensorStateLabel(try supervisor.stateOf("camerad")),
+        .gpsState = sensorStateLabel(try supervisor.stateOf("locationd")),
+        .guardrail = false,
+        .override = false,
+        .requestedSpeedMps = 0,
+        .effectiveSpeedMps = 0,
+        .accelMps2 = 0,
+        .brakePercent = 0,
+        .steeringTorque = 0,
+        .laneConfidence = 0,
+        .leadDistanceM = 0,
+        .cameraWidth = 0,
+        .cameraHeight = 0,
+        .busFrameCount = tick_frame_count,
+        .publishedFrames = runtime_snapshot.published_events,
+        .readyServices = runtime_snapshot.ready_services,
+        .degradedServices = runtime_snapshot.degraded_services,
+        .failedServices = runtime_snapshot.failed_services,
+        .totalServices = runtime_snapshot.total_services,
+        .criticalServices = runtime_snapshot.critical_services,
+        .totalRestarts = runtime_snapshot.total_restarts,
+        .serviceFrames = frames[0..frame_count],
+    };
+
+    try renderSseEvent(writer, "tick", .{
+        .index = tick_index,
+        .totalTicks = total_ticks,
+        .tick = tick,
+    });
+}
+
+fn renderSseEvent(writer: anytype, event_name: []const u8, payload: anytype) !void {
+    try writer.print("event: {s}\n", .{event_name});
+    try writer.print("data: {f}\n\n", .{std.json.fmt(payload, .{})});
+}
+
+fn runtimeRiskLabel(runtime_snapshot: RuntimeSnapshot) []const u8 {
+    if (runtime_snapshot.failed_services > 0) return "intervention";
+    if (runtime_snapshot.degraded_services > 0) return "caution";
+    return "nominal";
+}
+
+fn sensorStateLabel(state: message.ServiceState) []const u8 {
+    return switch (state) {
+        .bootstrapping => "bootstrapping",
+        .ready => "nominal",
+        .degraded => "degraded",
+        .failed => "failed",
+    };
+}
+
+fn findServiceFrameIndex(frames: []const ServiceFrameView, service_id: []const u8) ?usize {
+    for (frames, 0..) |frame, index| {
+        if (std.mem.eql(u8, frame.serviceId, service_id)) return index;
+    }
+    return null;
+}
+
+fn sortServiceFrames(frames: []ServiceFrameView) void {
+    var index: usize = 0;
+    while (index < frames.len) : (index += 1) {
+        var inner: usize = index + 1;
+        while (inner < frames.len) : (inner += 1) {
+            if (std.mem.order(u8, frames[index].serviceId, frames[inner].serviceId) == .gt) {
+                const temp = frames[index];
+                frames[index] = frames[inner];
+                frames[inner] = temp;
+            }
+        }
+    }
+}
+
+const ServiceFrameView = struct {
+    sequence: u64,
+    timestampNs: i128,
+    serviceId: []const u8,
+    topic: []const u8,
+    state: []const u8,
+    payloadKind: []const u8,
+    payloadSummary: []const u8,
+    tickMs: u32,
+};
+
+const RuntimeDashboardTick = struct {
+    tickMs: u32,
+    note: []const u8,
+    risk: []const u8,
+    canState: []const u8,
+    cameraState: []const u8,
+    gpsState: []const u8,
+    guardrail: bool,
+    override: bool,
+    requestedSpeedMps: f32,
+    effectiveSpeedMps: f32,
+    accelMps2: f32,
+    brakePercent: f32,
+    steeringTorque: f32,
+    laneConfidence: f32,
+    leadDistanceM: f32,
+    cameraWidth: u16,
+    cameraHeight: u16,
+    busFrameCount: usize,
+    publishedFrames: usize,
+    readyServices: usize,
+    degradedServices: usize,
+    failedServices: usize,
+    totalServices: usize,
+    criticalServices: usize,
+    totalRestarts: usize,
+    serviceFrames: []const ServiceFrameView,
+};
+
 test "startup plan ends with selfdrived" {
     try std.testing.expectEqualStrings("selfdrived", startup_plan[startup_plan.len - 1]);
 }
@@ -425,4 +807,18 @@ test "launch plan includes process-backed descriptors for startup services" {
         const descriptor = service.descriptorFor(entry).?;
         try std.testing.expect(descriptor.launch.argv.len >= 4);
     }
+}
+
+test "runtime daemon live stream emits reset tick and completion events" {
+    var output = std.ArrayList(u8).empty;
+    defer output.deinit(std.testing.allocator);
+
+    try renderRuntimeLiveSse(output.writer(std.testing.allocator), std.testing.allocator, "pandad");
+    const rendered = output.items;
+
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "event: reset") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"source\":\"runtimeDaemonSupervisor\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"pandad daemon exited exited:17\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"pandad daemon restarted pid=") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "event: complete") != null);
 }

@@ -21,6 +21,31 @@ pub const ExecutionResult = struct {
     }
 };
 
+pub const PersistentChild = struct {
+    child: std.process.Child,
+    owned_argv: ?[]const []const u8 = null,
+
+    pub fn pid(self: *const PersistentChild) i64 {
+        return @as(i64, @intCast(self.child.id));
+    }
+
+    pub fn wait(self: *PersistentChild) !std.process.Child.Term {
+        return self.child.wait();
+    }
+
+    pub fn stop(self: *PersistentChild) !std.process.Child.Term {
+        return self.child.kill() catch |err| switch (err) {
+            error.AlreadyTerminated => try self.child.wait(),
+            else => return err,
+        };
+    }
+
+    pub fn deinit(self: *PersistentChild, allocator: std.mem.Allocator) void {
+        if (self.owned_argv) |argv| allocator.free(argv);
+        self.* = undefined;
+    }
+};
+
 pub fn run(
     allocator: std.mem.Allocator,
     launch: service.LaunchSpec,
@@ -46,6 +71,31 @@ pub fn run(
         .stderr = output.stderr,
         .term = output.term,
         .duration_ms = stopped_at.since(started_at) / std.time.ns_per_ms,
+    };
+}
+
+pub fn spawnPersistent(
+    allocator: std.mem.Allocator,
+    launch: service.LaunchSpec,
+    mode_override: ?[]const u8,
+) !PersistentChild {
+    const argv = if (mode_override) |mode|
+        try buildOverrideArgv(allocator, launch, mode)
+    else
+        null;
+    errdefer if (argv) |owned_argv| allocator.free(owned_argv);
+
+    var child = std.process.Child.init(if (argv) |owned_argv| owned_argv else launch.argv, allocator);
+    child.stdin_behavior = .Ignore;
+    child.stdout_behavior = .Ignore;
+    child.stderr_behavior = .Ignore;
+    child.cwd = launch.cwd;
+    try child.spawn();
+    try child.waitForSpawn();
+
+    return .{
+        .child = child,
+        .owned_argv = argv,
     };
 }
 
@@ -122,4 +172,16 @@ test "child execution captures exit code and stdout" {
 
     try std.testing.expect(result.succeeded(0));
     try std.testing.expectEqualStrings("ready", result.stdout);
+}
+
+test "persistent child can be spawned and stopped" {
+    var child = try spawnPersistent(std.testing.allocator, .{
+        .argv = &.{ "/bin/sh", "-c", "sleep 5" },
+    }, null);
+    defer child.deinit(std.testing.allocator);
+
+    const term = try child.stop();
+    switch (term) {
+        .Exited, .Signal, .Stopped, .Unknown => {},
+    }
 }
