@@ -145,7 +145,9 @@ peak_tick_bus_frames=14
 published_frames=70
 risk_states=caution,intervention,nominal
 runtime_fail_service_default=pandad
+runtime_live_payload_surface=true
 runtime_live_source=runtimeDaemonSupervisor
+runtime_live_topics=carState,controlsState,deviceState,livePose,modelV2,roadCameraState
 runtime_supervision_surface=true
 scenario_name=virtual_commute.csv
 schema_frames=48
@@ -240,6 +242,7 @@ ticks=8
 - `milestone/simulator-dashboard-streaming`
 - `milestone/simulator-dashboard-runtime-stream`
 - `milestone/runtime-daemon-live-stream`
+- `milestone/runtime-daemon-payloads`
 
 ### All Tags
 
@@ -258,3 +261,4 @@ ticks=8
 - `milestone/simulator-dashboard-streaming`
 - `milestone/simulator-dashboard-runtime-stream`
 - `milestone/runtime-daemon-live-stream`
+- `milestone/runtime-daemon-payloads`
