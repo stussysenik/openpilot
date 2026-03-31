@@ -68,7 +68,8 @@
       "milestone/runtime-supervisor",
       "milestone/virtual-hardware",
       "milestone/control-replay",
-      "milestone/runtime-process-hooks"
+      "milestone/runtime-process-hooks",
+      "milestone/virtual-sensor-streams"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -78,7 +79,8 @@
       "milestone/runtime-supervisor",
       "milestone/virtual-hardware",
       "milestone/control-replay",
-      "milestone/runtime-process-hooks"
+      "milestone/runtime-process-hooks",
+      "milestone/virtual-sensor-streams"
     ]
   },
   "runtime": {

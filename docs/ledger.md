@@ -159,6 +159,7 @@ ticks=8
 - `milestone/virtual-hardware`
 - `milestone/control-replay`
 - `milestone/runtime-process-hooks`
+- `milestone/virtual-sensor-streams`
 
 ### All Tags
 
@@ -169,3 +170,4 @@ ticks=8
 - `milestone/virtual-hardware`
 - `milestone/control-replay`
 - `milestone/runtime-process-hooks`
+- `milestone/virtual-sensor-streams`
