@@ -79,6 +79,7 @@ type TickView = {
   cameraWidth: number;
   cameraHeight: number;
   busFrameCount: number;
+  publishedFrames: number;
   degradedServices: number;
   failedServices: number;
   serviceFrames: BusFrame[];
@@ -100,6 +101,10 @@ const repoRoot = resolve(import.meta.dir, "..", "..");
 const assetRoot = resolve(import.meta.dir, "..", "dashboard");
 const defaultScenario = "tools/scenarios/virtual_commute.csv";
 const defaultPort = Number.parseInt(process.env.PORT ?? "3107", 10);
+const configuredLiveSpeed = Number.parseFloat(process.env.LIVE_SPEED ?? "4");
+const defaultLiveSpeed = Number.isFinite(configuredLiveSpeed) && configuredLiveSpeed > 0
+  ? configuredLiveSpeed
+  : 4;
 const host = process.env.HOST ?? "127.0.0.1";
 
 function usage(): string {
@@ -110,7 +115,7 @@ function usage(): string {
     "  bun tools/bun/sim_dashboard.ts --summary [scenario_path]",
     "",
     "env:",
-    "  PORT=3107 HOST=127.0.0.1",
+    "  PORT=3107 HOST=127.0.0.1 LIVE_SPEED=4",
   ].join("\n");
 }
 
@@ -278,6 +283,8 @@ function renderSummary(data: DashboardData): string {
     `peak_failed_services=${peakFailedServices}`,
     `risk_states=${riskStates.join(",")}`,
     `notable_notes=${notableNotes.join(",")}`,
+    `streaming_operator_surface=true`,
+    `live_speed_default=${round(defaultLiveSpeed, 1)}`,
   ];
 
   return lines.join("\n");
@@ -380,7 +387,8 @@ function buildDashboardData(scenarioPath: string): DashboardData {
 
   const ticks: TickView[] = schemaTicks.map((schemaTick) => {
     const replayTick = replayByTick.get(schemaTick.tickMs);
-    const frames = latestFramesByService(framesByTick.get(schemaTick.tickMs) ?? []);
+    const tickFrames = framesByTick.get(schemaTick.tickMs) ?? [];
+    const frames = latestFramesByService(tickFrames);
     return {
       tickMs: schemaTick.tickMs,
       note: schemaTick.note,
@@ -399,7 +407,8 @@ function buildDashboardData(scenarioPath: string): DashboardData {
       leadDistanceM: schemaTick.leadDistanceM,
       cameraWidth: schemaTick.cameraWidth,
       cameraHeight: schemaTick.cameraHeight,
-      busFrameCount: framesByTick.get(schemaTick.tickMs)?.length ?? 0,
+      busFrameCount: tickFrames.length,
+      publishedFrames: tickFrames.reduce((max, frame) => Math.max(max, frame.sequence), 0),
       degradedServices: replayTick?.degradedServices ?? 0,
       failedServices: replayTick?.failedServices ?? 0,
       serviceFrames: frames,
@@ -423,6 +432,77 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
     headers: {
       "content-type": "application/json; charset=utf-8",
       ...(init.headers ?? {}),
+    },
+  });
+}
+
+function encodeSse(event: string, data: unknown): Uint8Array {
+  return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function liveDelayMs(ticks: TickView[], index: number, speed: number): number {
+  const current = ticks[index];
+  const next = ticks[index + 1];
+  if (!current || !next) return 140;
+  const tickDelta = Math.max(next.tickMs - current.tickMs, 1);
+  return Math.max(Math.round(tickDelta / speed), 90);
+}
+
+function liveResponse(data: DashboardData, speed: number): Response {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let closed = false;
+
+  const stream = new ReadableStream({
+    start(controller) {
+      const send = (event: string, payload: unknown) => {
+        if (!closed) controller.enqueue(encodeSse(event, payload));
+      };
+
+      send("reset", {
+        scenarioName: data.scenarioName,
+        scenarioPath: data.scenarioPath,
+        totalTicks: data.ticks.length,
+        speed,
+      });
+
+      let index = 0;
+      const emitNext = () => {
+        if (closed) return;
+
+        if (index >= data.ticks.length) {
+          send("complete", {
+            scenarioName: data.scenarioName,
+            totalTicks: data.ticks.length,
+            publishedFrames: data.busSummary.last_sequence ?? 0,
+          });
+          closed = true;
+          controller.close();
+          return;
+        }
+
+        send("tick", {
+          index,
+          totalTicks: data.ticks.length,
+          tick: data.ticks[index],
+        });
+
+        timer = setTimeout(emitNext, liveDelayMs(data.ticks, index, speed));
+        index += 1;
+      };
+
+      emitNext();
+    },
+    cancel() {
+      closed = true;
+      if (timer !== null) clearTimeout(timer);
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "cache-control": "no-cache, no-transform",
+      "content-type": "text/event-stream; charset=utf-8",
+      connection: "keep-alive",
     },
   });
 }
@@ -457,6 +537,14 @@ const server = Bun.serve({
 
     if (url.pathname === "/api/dashboard") {
       return jsonResponse(dashboardData);
+    }
+
+    if (url.pathname === "/api/live") {
+      const requestedSpeed = Number.parseFloat(url.searchParams.get("speed") ?? `${defaultLiveSpeed}`);
+      const speed = Number.isFinite(requestedSpeed) && requestedSpeed > 0
+        ? requestedSpeed
+        : defaultLiveSpeed;
+      return liveResponse(dashboardData, speed);
     }
 
     if (url.pathname === "/api/refresh" && request.method === "POST") {

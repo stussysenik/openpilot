@@ -37,8 +37,8 @@ The initial rewrite foundation is in place:
 - `cereal` now defines shared playback schemas for `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState`
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
-- Bun now serves a local simulator dashboard for tick timelines, risk state, and per-service message inspection
-- the generated ledger and hyperdata now summarize the Bun dashboard snapshot alongside the lower-level simulator traces
+- Bun now serves a local simulator dashboard for snapshot inspection, live streaming replay, risk state, and per-service message inspection
+- the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
 - the CLI and Bun tooling can report rewrite inventory, service inventory, runtime health, event streams, message buses, payload schemas, dashboard snapshots, and roadmap status
@@ -142,7 +142,7 @@ Release automation lives in:
 The repository now maintains generated runtime metadata alongside hand-written docs:
 
 - `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
-- the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard snapshot summaries, validation summaries, recent commits, and milestone tags
+- the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard capability summaries, validation summaries, recent commits, and milestone tags
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
 
 ## Documentation

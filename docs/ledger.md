@@ -135,6 +135,7 @@ ticks=8
 ```text
 guardrail_ticks=3
 intervention_ticks=2
+live_speed_default=4
 notable_notes=camera-drop,can-fault,driver-override,gps-jitter
 override_ticks=1
 peak_degraded_services=4
@@ -144,6 +145,7 @@ published_frames=70
 risk_states=caution,intervention,nominal
 scenario_name=virtual_commute.csv
 schema_frames=48
+streaming_operator_surface=true
 ticks=8
 ```
 

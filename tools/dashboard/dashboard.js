@@ -2,6 +2,10 @@ const state = {
   data: null,
   selectedTick: 0,
   playing: false,
+  streaming: false,
+  liveComplete: false,
+  liveTicks: [],
+  liveSource: null,
 };
 
 const summaryGrid = document.querySelector("#summary-grid");
@@ -11,6 +15,8 @@ const detailOverview = document.querySelector("#detail-overview");
 const serviceGrid = document.querySelector("#service-grid");
 const refreshButton = document.querySelector("#refresh-button");
 const playButton = document.querySelector("#play-button");
+const liveButton = document.querySelector("#live-button");
+const liveStatus = document.querySelector("#live-status");
 
 let playTimer = null;
 
@@ -19,6 +25,8 @@ const compactNumber = new Intl.NumberFormat("en-US", {
 });
 
 refreshButton.addEventListener("click", async () => {
+  stopLiveRun();
+  resetLiveState();
   refreshButton.disabled = true;
   refreshButton.textContent = "Refreshing...";
 
@@ -34,8 +42,19 @@ refreshButton.addEventListener("click", async () => {
 });
 
 playButton.addEventListener("click", () => {
+  if (state.streaming) return;
   state.playing = !state.playing;
   syncPlayback();
+});
+
+liveButton.addEventListener("click", () => {
+  if (state.streaming) {
+    stopLiveRun("Live run stopped", "idle");
+    render();
+    return;
+  }
+
+  startLiveRun();
 });
 
 function chipClass(value) {
@@ -63,14 +82,102 @@ function card(label, value, meta) {
   `;
 }
 
+function visibleTicks() {
+  if (state.streaming || state.liveComplete || state.liveTicks.length > 0) {
+    return state.liveTicks;
+  }
+
+  return state.data?.ticks ?? [];
+}
+
+function resetLiveState() {
+  state.liveTicks = [];
+  state.liveComplete = false;
+}
+
+function setLiveStatus(text, tone) {
+  liveStatus.textContent = text;
+  liveStatus.className = `live-status ${tone}`;
+}
+
+function stopLiveRun(status = "Snapshot ready", tone = "idle") {
+  if (state.liveSource) {
+    state.liveSource.close();
+    state.liveSource = null;
+  }
+
+  state.streaming = false;
+  setLiveStatus(status, tone);
+}
+
+function startLiveRun() {
+  stopLiveRun();
+  state.playing = false;
+  resetLiveState();
+  state.streaming = true;
+  state.selectedTick = 0;
+  setLiveStatus("Live run connecting", "live");
+  render();
+
+  const source = new EventSource("/api/live");
+  state.liveSource = source;
+
+  source.addEventListener("reset", (event) => {
+    const payload = JSON.parse(event.data);
+    resetLiveState();
+    state.streaming = true;
+    setLiveStatus(`Live run ${payload.totalTicks} ticks at ${payload.speed}x`, "live");
+    render();
+  });
+
+  source.addEventListener("tick", (event) => {
+    const payload = JSON.parse(event.data);
+    state.liveTicks = [...state.liveTicks, payload.tick];
+    state.selectedTick = state.liveTicks.length - 1;
+    setLiveStatus(`Live ${payload.index + 1}/${payload.totalTicks} · ${payload.tick.note}`, "live");
+    render();
+  });
+
+  source.addEventListener("complete", (event) => {
+    const payload = JSON.parse(event.data);
+    state.liveComplete = true;
+    state.streaming = false;
+    if (state.liveSource === source) {
+      state.liveSource.close();
+      state.liveSource = null;
+    }
+    setLiveStatus(`Live complete · ${payload.totalTicks} ticks`, "complete");
+    render();
+  });
+
+  source.onerror = () => {
+    if (!state.streaming) return;
+    state.streaming = false;
+    if (state.liveSource === source) {
+      state.liveSource.close();
+      state.liveSource = null;
+    }
+    setLiveStatus("Live stream unavailable", "error");
+    render();
+  };
+}
+
 function syncPlayback() {
+  const ticks = visibleTicks();
+  playButton.disabled = state.streaming || ticks.length < 2;
+  liveButton.textContent = state.streaming ? "Stop Live Run" : "Start Live Run";
+
+  if (state.streaming && state.playing) {
+    state.playing = false;
+  }
+
   if (state.playing) {
-    playButton.textContent = "Pause Timeline";
+    playButton.textContent = "Pause Snapshot";
 
     if (playTimer === null) {
       playTimer = window.setInterval(() => {
-        if (!state.data || state.data.ticks.length === 0) return;
-        state.selectedTick = (state.selectedTick + 1) % state.data.ticks.length;
+        if (ticks.length === 0) return;
+        state.selectedTick = (state.selectedTick + 1) % ticks.length;
         renderTimeline();
         renderDetail();
       }, 1000);
@@ -79,7 +186,7 @@ function syncPlayback() {
     return;
   }
 
-  playButton.textContent = "Play Timeline";
+  playButton.textContent = "Play Snapshot";
 
   if (playTimer !== null) {
     window.clearInterval(playTimer);
@@ -98,7 +205,28 @@ function metric(label, value, meta) {
 }
 
 function renderSummary() {
+  const ticks = visibleTicks();
   const { busSummary, schemaSummary, replaySummary, scenarioName, generatedAt } = state.data;
+
+  if (state.streaming || state.liveComplete || state.liveTicks.length > 0) {
+    const lastTick = ticks.at(-1);
+    const interventionTicks = ticks.filter((tick) => tick.risk === "intervention").length;
+    const cautionTicks = ticks.filter((tick) => tick.risk === "caution").length;
+    const nominalTicks = ticks.filter((tick) => tick.risk === "nominal").length;
+    const guardrailTicks = ticks.filter((tick) => tick.guardrail).length;
+    const failedTicks = ticks.filter((tick) =>
+      tick.canState === "failed" || tick.cameraState === "failed" || tick.gpsState === "failed",
+    ).length;
+
+    summaryGrid.innerHTML = [
+      card("Scenario", scenarioName, `${ticks.length}/${state.data.ticks.length} ticks · ${state.streaming ? "live run" : "live replay"}`),
+      card("Published Frames", compactNumber.format(lastTick?.publishedFrames ?? 0), `${compactNumber.format(lastTick?.busFrameCount ?? 0)} frames on current tick`),
+      card("Risk Ticks", compactNumber.format(interventionTicks), `${compactNumber.format(cautionTicks)} caution, ${compactNumber.format(nominalTicks)} nominal`),
+      card("Guardrails", compactNumber.format(guardrailTicks), `${compactNumber.format(failedTicks)} failed-device ticks seen`),
+    ].join("");
+    return;
+  }
+
   summaryGrid.innerHTML = [
     card("Scenario", scenarioName, `snapshot ${new Date(generatedAt).toLocaleString()}`),
     card("Published Frames", compactNumber.format(busSummary.last_sequence), `${compactNumber.format(busSummary.schema_frames)} schema, ${compactNumber.format(busSummary.lifecycle_frames)} lifecycle`),
@@ -108,7 +236,14 @@ function renderSummary() {
 }
 
 function renderTimeline() {
-  timelineList.innerHTML = state.data.ticks
+  const ticks = visibleTicks();
+
+  if (ticks.length === 0) {
+    timelineList.innerHTML = `<p class="empty-state">${state.streaming ? "Waiting for live ticks..." : "No ticks available."}</p>`;
+    return;
+  }
+
+  timelineList.innerHTML = ticks
     .map((tick, index) => {
       const pressed = index === state.selectedTick;
       return `
@@ -139,7 +274,16 @@ function renderTimeline() {
 }
 
 function renderDetail() {
-  const tick = state.data.ticks[state.selectedTick];
+  const ticks = visibleTicks();
+  if (ticks.length === 0) {
+    detailTitle.textContent = state.streaming ? "Waiting for live data" : "No tick selected";
+    detailOverview.innerHTML = `<p class="empty-state">Start the live run or select a snapshot tick.</p>`;
+    serviceGrid.innerHTML = "";
+    return;
+  }
+
+  state.selectedTick = Math.min(state.selectedTick, ticks.length - 1);
+  const tick = ticks[state.selectedTick];
   detailTitle.textContent = `Tick ${tick.tickMs} ms · ${tick.note}`;
 
   detailOverview.innerHTML = [
@@ -201,6 +345,7 @@ function render() {
 async function boot() {
   const response = await fetch("/api/dashboard");
   state.data = await response.json();
+  setLiveStatus("Snapshot ready", "idle");
   render();
 }
 

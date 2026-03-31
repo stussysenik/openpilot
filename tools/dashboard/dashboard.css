@@ -55,6 +55,12 @@ body {
   align-items: flex-start;
 }
 
+.hero-side {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+
 .hero-actions {
   display: flex;
   gap: 12px;
@@ -99,7 +105,8 @@ h3 {
 }
 
 .refresh-button,
-.play-button {
+.play-button,
+.live-button {
   border: 0;
   border-radius: 999px;
   padding: 14px 20px;
@@ -118,6 +125,11 @@ h3 {
   color: var(--accent);
 }
 
+.live-button {
+  background: rgba(45, 124, 100, 0.12);
+  color: var(--nominal);
+}
+
 .refresh-button:hover {
   transform: translateY(-1px);
   background: #172c31;
@@ -126,6 +138,48 @@ h3 {
 .play-button:hover {
   transform: translateY(-1px);
   background: rgba(213, 83, 29, 0.2);
+}
+
+.live-button:hover {
+  transform: translateY(-1px);
+  background: rgba(45, 124, 100, 0.2);
+}
+
+.refresh-button:disabled,
+.play-button:disabled,
+.live-button:disabled {
+  opacity: 0.58;
+  cursor: default;
+  transform: none;
+}
+
+.live-status {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font: 700 12px/1 "Menlo", "Consolas", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.live-status.idle {
+  background: rgba(17, 32, 36, 0.08);
+  color: var(--ink);
+}
+
+.live-status.live {
+  background: rgba(45, 124, 100, 0.14);
+  color: var(--nominal);
+}
+
+.live-status.complete {
+  background: rgba(213, 83, 29, 0.14);
+  color: var(--accent);
+}
+
+.live-status.error {
+  background: rgba(197, 58, 31, 0.14);
+  color: var(--critical);
 }
 
 .summary-grid {
@@ -279,6 +333,12 @@ h3 {
   margin-top: 16px;
 }
 
+.empty-state {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+
 .service-card {
   padding: 16px;
 }
@@ -330,6 +390,11 @@ h3 {
   .hero {
     padding: 20px;
     flex-direction: column;
+  }
+
+  .hero-side {
+    width: 100%;
+    justify-items: stretch;
   }
 
   .summary-grid,
