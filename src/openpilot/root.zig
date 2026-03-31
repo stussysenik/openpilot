@@ -21,4 +21,5 @@ pub const system = struct {
         pub const virtual = @import("system/hardware/virtual.zig");
     };
     pub const manager = @import("system/manager.zig");
+    pub const process = @import("system/process.zig");
 };

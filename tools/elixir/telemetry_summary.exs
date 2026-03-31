@@ -1,7 +1,7 @@
 defmodule OpenpilotZig.TelemetrySummary do
   def main do
     lines =
-      IO.stream(:stdio, :line)
+      input_stream()
       |> Stream.map(&String.trim/1)
       |> Enum.reject(&(&1 == ""))
 
@@ -105,6 +105,14 @@ defmodule OpenpilotZig.TelemetrySummary do
       |> Enum.join(",")
 
     IO.puts("anomaly_notes=#{notes}")
+  end
+
+  defp input_stream do
+    case System.argv() do
+      [path] -> File.stream!(path, [], :line)
+      [] -> IO.stream(:stdio, :line)
+      _ -> raise("usage: elixir tools/elixir/telemetry_summary.exs [trace_path]")
+    end
   end
 end
 

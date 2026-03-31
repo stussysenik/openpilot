@@ -16,9 +16,12 @@
     "sim:run": "zig build run -- simulate tools/scenarios/virtual_commute.csv",
     "sim:trace": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv",
     "sim:telemetry": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/telemetry_summary.exs",
+    "runtime:launch-plan": "zig build run -- launch-plan",
+    "runtime:launch": "zig build run -- launch-demo",
     "replay:run": "zig build run -- replay tools/scenarios/virtual_commute.csv",
     "replay:trace": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv",
-    "replay:summary": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/replay_summary.exs"
+    "replay:summary": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/replay_summary.exs",
+    "docs:sync": "elixir tools/elixir/doc_sync.exs"
   },
   "overrides": {
     "lodash-es": "4.17.21"

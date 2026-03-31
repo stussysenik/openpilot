@@ -1,0 +1,164 @@
+# Ledger
+
+Generated at: 2026-03-31T20:08:01Z
+
+## Table Of Contents
+
+1. [Repository State](#repository-state)
+2. [Runtime Overview](#runtime-overview)
+3. [Launch Plan](#launch-plan)
+4. [Validation Summaries](#validation-summaries)
+5. [Documentation Headings](#documentation-headings)
+6. [Tags](#tags)
+
+## Repository State
+
+- branch: `main`
+- generated docs: `docs/ledger.md`, `docs/hyperdata.json`
+
+## Runtime Overview
+
+```text
+openpilot-zig
+Source fork: https://github.com/stussysenik/openpilot
+Profile: desktop
+Safety mode: observer
+Subsystems: 9 total, 1 scaffolded, 5 active
+Services: 8 defined, 4 critical, 7 ready, 1 degraded, 9 events
+
+Subsystem inventory
+- common: common -> src/openpilot/common [scaffolded] (foundation)
+- cereal: cereal -> src/openpilot/cereal [in-progress] (foundation)
+- system/manager: system/manager -> src/openpilot/system/manager.zig [in-progress] (runtime)
+- system/hardware: system/hardware -> src/openpilot/system/hardware/virtual.zig [in-progress] (runtime)
+- selfdrive/control: selfdrive/controls -> src/openpilot/selfdrive/controller.zig [in-progress] (vehicle)
+- selfdrive/location: selfdrive/locationd -> src/openpilot/selfdrive [planned] (vehicle)
+- selfdrive/model: selfdrive/modeld -> src/openpilot/selfdrive [planned] (vehicle)
+- selfdrive/monitoring: selfdrive/monitoring -> src/openpilot/selfdrive [planned] (safety)
+- tools/cli: tools -> src/openpilot/app.zig [in-progress] (tooling)
+```
+
+## Launch Plan
+
+```text
+Runtime launch plan
+1. manager [bootstrap] restart always, 1 Hz
+   argv: elixir tools/elixir/service_stub.exs manager ok bootstrap
+2. logmessaged [observability] restart always, 10 Hz
+   argv: elixir tools/elixir/service_stub.exs logmessaged ok observability
+3. pandad [devices] restart on-failure, 100 Hz
+   argv: elixir tools/elixir/service_stub.exs pandad ok devices
+4. camerad [devices] restart on-failure, 20 Hz
+   argv: elixir tools/elixir/service_stub.exs camerad ok devices
+5. locationd [localization] restart on-failure, 20 Hz
+   argv: elixir tools/elixir/service_stub.exs locationd ok localization
+6. modeld [perception] restart on-failure, 20 Hz
+   argv: elixir tools/elixir/service_stub.exs modeld ok perception
+7. monitoringd [perception] restart on-failure, 10 Hz
+   argv: elixir tools/elixir/service_stub.exs monitoringd ok perception
+8. selfdrived [control] restart on-failure, 100 Hz
+   argv: elixir tools/elixir/service_stub.exs selfdrived ok control
+```
+
+## Validation Summaries
+
+### Simulator Telemetry
+
+```text
+anomaly_notes=camera-drop,can-fault,gps-jitter
+avg_speed_mps=6.0
+camera_fault_ticks=1
+can_fault_ticks=1
+gps_fault_ticks=1
+max_brake_percent=100.0
+override_ticks=1
+peak_degraded_services=4
+peak_failed_services=3
+ticks=8
+```
+
+### Replay Summary
+
+```text
+caution_ticks=2
+intervention_ticks=2
+max_abs_jerk_mps3=7.0
+max_brake_percent=100.0
+nominal_ticks=4
+notable_notes=camera-drop,can-fault,driver-override,gps-jitter
+override_ticks=1
+peak_failed_services=3
+ticks=8
+```
+
+## Documentation Headings
+
+### `docs/architecture.md`
+
+- `# Architecture`
+- `## Goal`
+- `## Current Direction`
+- `### 1. Shared Core First`
+- `### 2. Deterministic Runtime Supervision`
+- `### 3. Typed Event Publication`
+- `### 4. Virtual Hardware Before Real Hardware`
+- `### 5. Simulator-First Control`
+- `### 6. Documentation As Part Of The Runtime`
+
+### `docs/roadmap.md`
+
+- `# Roadmap`
+- `## Phase 1: Foundation`
+- `## Phase 2: Runtime`
+- `## Phase 3: Control Path`
+- `## Phase 4: Hardware`
+- `## Phase 5: Validation`
+
+### `docs/source-map.md`
+
+- `# Source Map`
+- `## Source Fork`
+- `## Initial Mapping`
+- `## Porting Rule`
+
+### `progress.md`
+
+- `# openpilot-zig Progress`
+- `## Legend`
+- `## Snapshot`
+- `## Phase Tracker`
+- `## Immediate Next Steps`
+- `## Decisions`
+
+### `readme.md`
+
+- `# openpilot-zig`
+- `## Table Of Contents`
+- `## Why This Exists`
+- `## Current Status`
+- `## Repository Layout`
+- `## Getting Started`
+- `## Commit And Release Flow`
+- `## Auto-Documentation`
+- `## Documentation`
+- `## Source Reference`
+
+## Tags
+
+### Milestones
+
+- `milestone/runtime-foundation`
+- `milestone/release-automation`
+- `milestone/tracking-roadmap`
+- `milestone/runtime-supervisor`
+- `milestone/virtual-hardware`
+- `milestone/control-replay`
+
+### All Tags
+
+- `milestone/runtime-foundation`
+- `milestone/release-automation`
+- `milestone/tracking-roadmap`
+- `milestone/runtime-supervisor`
+- `milestone/virtual-hardware`
+- `milestone/control-replay`

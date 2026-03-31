@@ -60,3 +60,9 @@ The next layer now exists as well: replay analysis over virtual hardware scenari
 ### 6. Documentation As Part Of The Runtime
 
 `readme.md`, `progress.md`, and the files in `docs/` are part of the rewrite contract. Every ported subsystem should update both code and status tracking so the migration remains inspectable.
+
+That now includes generated outputs as well:
+
+- `docs/ledger.md` for human-readable runtime and git-state snapshots
+- `docs/hyperdata.json` for machine-readable repository metadata
+- `tools/elixir/doc_sync.exs` as the single command that refreshes both

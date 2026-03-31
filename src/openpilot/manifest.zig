@@ -66,7 +66,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "runtime",
         .status = .in_progress,
         .priority = 1,
-        .notes = "Deterministic service supervision, startup sequencing, and runtime health snapshots.",
+        .notes = "Deterministic service supervision now includes startup sequencing, runtime health snapshots, and process launch hooks.",
         .depends_on = &.{ "common", "cereal" },
     },
     .{
@@ -126,7 +126,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "tooling",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Native Zig diagnostics and rewrite inventory reporting.",
+        .notes = "Native Zig diagnostics now include launch planning, process demos, and generated documentation inputs.",
         .depends_on = &.{ "common", "system/manager" },
     },
 };

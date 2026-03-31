@@ -11,8 +11,9 @@ This repository does not claim parity with openpilot yet. The current goal is na
 3. [Repository layout](#repository-layout)
 4. [Getting started](#getting-started)
 5. [Commit and release flow](#commit-and-release-flow)
-6. [Documentation](#documentation)
-7. [Source reference](#source-reference)
+6. [Auto-documentation](#auto-documentation)
+7. [Documentation](#documentation)
+8. [Source reference](#source-reference)
 
 ## Why This Exists
 
@@ -32,6 +33,7 @@ The initial rewrite foundation is in place:
 - the runtime now includes explicit service descriptors, health transitions, and a typed event bus
 - virtual hardware can now be simulated locally without a car, using Zig for execution, Common Lisp for scenarios, and Elixir for telemetry summaries
 - the control path now supports replay analysis with risk scoring on top of the virtual hardware loop
+- the runtime now includes process launch hooks and a supervised child-process demo for service startup
 - the CLI can report rewrite inventory, service inventory, runtime health, event stream, and roadmap status
 - semantic-release and conventional commit tooling are configured for `main`
 - progress is tracked in [progress.md](progress.md)
@@ -77,6 +79,8 @@ zig build run -- overview
 zig build run -- services
 zig build run -- health
 zig build run -- events
+zig build run -- launch-plan
+zig build run -- launch-demo
 zig build run -- simulate
 zig build run -- simulate-trace
 zig build run -- replay
@@ -86,8 +90,11 @@ npm install
 npm run sim:export
 npm run sim:run
 npm run sim:telemetry
+npm run runtime:launch-plan
+npm run runtime:launch
 npm run replay:run
 npm run replay:summary
+npm run docs:sync
 npm run release:dry
 ```
 
@@ -108,16 +115,28 @@ Release automation lives in:
 - `release.config.cjs`
 - `commitlint.config.cjs`
 
+## Auto-Documentation
+
+The repository now maintains generated runtime metadata alongside hand-written docs:
+
+- `npm run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
+- the generated ledger captures current runtime overview, launch plan, validation summaries, recent commits, and milestone tags
+- `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
+
 ## Documentation
 
 - [progress.md](progress.md): rewrite tracker and current milestone state
 - [contributing.md](contributing.md): branch and commit expectations
 - [docs/architecture.md](docs/architecture.md): current runtime design direction
+- [docs/ledger.md](docs/ledger.md): generated repository ledger with runtime and git state
+- [docs/hyperdata.json](docs/hyperdata.json): generated machine-readable repository snapshot
 - [docs/source-map.md](docs/source-map.md): source fork to Zig module mapping
 - [docs/roadmap.md](docs/roadmap.md): staged migration plan
 - [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
+- [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub for runtime launch demos
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
+- [tools/elixir/doc_sync.exs](tools/elixir/doc_sync.exs): Elixir-generated ledger and hyperdata sync
 
 ## Source Reference
 

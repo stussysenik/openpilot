@@ -12,6 +12,7 @@
 | `common` | shared utilities, params, timing, helpers | `src/openpilot/common` |
 | `cereal` | message schemas and service definitions | `src/openpilot/cereal` |
 | `system/manager` | runtime supervision | `src/openpilot/system/manager.zig` |
+| `system/process` | child process launch hooks | `src/openpilot/system/process.zig` |
 | `system/hardware` | device and platform abstractions | `src/openpilot/system/hardware/virtual.zig` |
 | `selfdrive/controls` | control logic | `src/openpilot/selfdrive/controller.zig` |
 | `selfdrive/locationd` | localization | `src/openpilot/selfdrive` |
@@ -22,3 +23,8 @@
 ## Porting Rule
 
 Each source path should move only after its dependencies in `common`, `cereal`, and `system` are stable enough to support it. This avoids mixing translated code with missing runtime assumptions.
+
+Generated repository metadata lives alongside the source map in:
+
+- `docs/ledger.md`
+- `docs/hyperdata.json`

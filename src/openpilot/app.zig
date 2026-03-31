@@ -31,6 +31,16 @@ pub fn run(args: []const []const u8) !void {
         return;
     }
 
+    if (std.mem.eql(u8, command, "launch-plan")) {
+        try renderLaunchPlan(stdout);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "launch-demo")) {
+        try renderLaunchDemo(stdout, args);
+        return;
+    }
+
     if (std.mem.eql(u8, command, "simulate")) {
         try renderSimulation(stdout, args);
         return;
@@ -107,6 +117,21 @@ fn renderEvents(writer: anytype) !void {
     try manager.renderEvents(writer);
 }
 
+fn renderLaunchPlan(writer: anytype) !void {
+    try manager.renderLaunchPlan(writer);
+}
+
+fn renderLaunchDemo(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const fail_once_service = if (args.len > 2)
+        if (std.mem.eql(u8, args[2], "none")) null else args[2]
+    else
+        "pandad";
+    try manager.renderLaunchDemo(writer, gpa.allocator(), fail_once_service);
+}
+
 fn renderSimulation(writer: anytype, args: []const []const u8) !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
@@ -150,5 +175,5 @@ fn renderRoadmap(writer: anytype) !void {
 
 fn renderHelp(writer: anytype) !void {
     try writer.print("Usage: zig build run -- <command>\n", .{});
-    try writer.print("Commands: overview, services, health, events, simulate, simulate-trace, replay, replay-trace, roadmap, help\n", .{});
+    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, replay, replay-trace, roadmap, help\n", .{});
 }

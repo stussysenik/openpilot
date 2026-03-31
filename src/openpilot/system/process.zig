@@ -1,0 +1,125 @@
+const std = @import("std");
+const service = @import("../common/service.zig");
+
+pub const ExecutionResult = struct {
+    stdout: []u8,
+    stderr: []u8,
+    term: std.process.Child.Term,
+    duration_ms: u64,
+
+    pub fn deinit(self: *ExecutionResult, allocator: std.mem.Allocator) void {
+        allocator.free(self.stdout);
+        allocator.free(self.stderr);
+        self.* = undefined;
+    }
+
+    pub fn succeeded(self: ExecutionResult, expected_exit_code: u8) bool {
+        return switch (self.term) {
+            .Exited => |code| code == expected_exit_code,
+            else => false,
+        };
+    }
+};
+
+pub fn run(
+    allocator: std.mem.Allocator,
+    launch: service.LaunchSpec,
+    mode_override: ?[]const u8,
+) !ExecutionResult {
+    const argv = if (mode_override) |mode|
+        try buildOverrideArgv(allocator, launch, mode)
+    else
+        null;
+    defer if (argv) |owned_argv| allocator.free(owned_argv);
+
+    const started_at = try std.time.Instant.now();
+    const output = try std.process.Child.run(.{
+        .allocator = allocator,
+        .argv = if (argv) |owned_argv| owned_argv else launch.argv,
+        .cwd = launch.cwd,
+        .max_output_bytes = 16 * 1024,
+    });
+    const stopped_at = try std.time.Instant.now();
+
+    return .{
+        .stdout = output.stdout,
+        .stderr = output.stderr,
+        .term = output.term,
+        .duration_ms = stopped_at.since(started_at) / std.time.ns_per_ms,
+    };
+}
+
+pub fn renderPlan(writer: anytype, descriptors: []const *const service.ServiceDescriptor) !void {
+    for (descriptors, 0..) |descriptor, index| {
+        try writer.print(
+            "{d}. {s} [{s}] restart {s}, {d} Hz\n",
+            .{
+                index + 1,
+                descriptor.id,
+                descriptor.startup_phase.label(),
+                descriptor.restart_policy.label(),
+                descriptor.loop_hz,
+            },
+        );
+        try renderLaunch(writer, descriptor.launch);
+    }
+}
+
+pub fn renderLaunch(writer: anytype, launch: service.LaunchSpec) !void {
+    try writer.print("   argv:", .{});
+    for (launch.argv) |arg| {
+        try writer.print(" {s}", .{arg});
+    }
+    if (launch.cwd) |cwd| {
+        try writer.print(" (cwd {s})", .{cwd});
+    }
+    try writer.print("\n", .{});
+}
+
+pub fn termLabel(term: std.process.Child.Term, buffer: *[32]u8) []const u8 {
+    return switch (term) {
+        .Exited => |code| std.fmt.bufPrint(buffer, "exited:{d}", .{code}) catch "exited",
+        .Signal => |signal| std.fmt.bufPrint(buffer, "signal:{d}", .{signal}) catch "signal",
+        .Stopped => |signal| std.fmt.bufPrint(buffer, "stopped:{d}", .{signal}) catch "stopped",
+        .Unknown => |value| std.fmt.bufPrint(buffer, "unknown:{d}", .{value}) catch "unknown",
+    };
+}
+
+fn buildOverrideArgv(
+    allocator: std.mem.Allocator,
+    launch: service.LaunchSpec,
+    mode_override: []const u8,
+) ![]const []const u8 {
+    const index = launch.mode_arg_index orelse return error.ModeOverrideUnsupported;
+    if (index >= launch.argv.len) return error.ModeOverrideUnsupported;
+
+    const argv = try allocator.alloc([]const u8, launch.argv.len);
+    for (launch.argv, 0..) |arg, arg_index| {
+        argv[arg_index] = arg;
+    }
+    argv[index] = mode_override;
+    return argv;
+}
+
+test "mode override swaps the configured launch argument" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const owned = try buildOverrideArgv(arena.allocator(), .{
+        .argv = &.{ "/bin/sh", "ok", "phase" },
+        .mode_arg_index = 1,
+    }, "fail");
+
+    try std.testing.expectEqualStrings("/bin/sh", owned[0]);
+    try std.testing.expectEqualStrings("fail", owned[1]);
+}
+
+test "child execution captures exit code and stdout" {
+    var result = try run(std.testing.allocator, .{
+        .argv = &.{ "/bin/sh", "-c", "printf 'ready'; exit 0" },
+    }, null);
+    defer result.deinit(std.testing.allocator);
+
+    try std.testing.expect(result.succeeded(0));
+    try std.testing.expectEqualStrings("ready", result.stdout);
+}

@@ -51,6 +51,13 @@ pub const RestartPolicy = enum {
     }
 };
 
+pub const LaunchSpec = struct {
+    argv: []const []const u8,
+    cwd: ?[]const u8 = null,
+    expected_exit_code: u8 = 0,
+    mode_arg_index: ?usize = null,
+};
+
 pub const ServiceDescriptor = struct {
     id: []const u8,
     source_path: []const u8,
@@ -61,6 +68,7 @@ pub const ServiceDescriptor = struct {
     loop_hz: u16,
     depends_on: []const []const u8,
     notes: []const u8,
+    launch: LaunchSpec,
 };
 
 pub const services = [_]ServiceDescriptor{
@@ -74,6 +82,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 1,
         .depends_on = &.{},
         .notes = "Owns process supervision and lifecycle management.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "manager", "ok", "bootstrap" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "logmessaged",
@@ -85,6 +97,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 10,
         .depends_on = &.{"manager"},
         .notes = "Central structured logging fan-out.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "logmessaged", "ok", "observability" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "pandad",
@@ -96,6 +112,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 100,
         .depends_on = &.{"manager"},
         .notes = "CAN interface and safety boundary with vehicle hardware.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "pandad", "ok", "devices" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "camerad",
@@ -107,6 +127,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 20,
         .depends_on = &.{"manager"},
         .notes = "Camera ingestion and frame publication.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "camerad", "ok", "devices" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "locationd",
@@ -118,6 +142,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 20,
         .depends_on = &.{ "manager", "pandad" },
         .notes = "Localization, pose estimation, and calibration.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "locationd", "ok", "localization" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "modeld",
@@ -129,6 +157,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 20,
         .depends_on = &.{ "manager", "camerad" },
         .notes = "Model inference pipeline for path and scene understanding.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "modeld", "ok", "perception" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "monitoringd",
@@ -140,6 +172,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 10,
         .depends_on = &.{ "manager", "camerad" },
         .notes = "Driver monitoring and watchdog behavior.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "monitoringd", "ok", "perception" },
+            .mode_arg_index = 3,
+        },
     },
     .{
         .id = "selfdrived",
@@ -151,6 +187,10 @@ pub const services = [_]ServiceDescriptor{
         .loop_hz = 100,
         .depends_on = &.{ "manager", "pandad", "locationd", "modeld", "monitoringd" },
         .notes = "High-level driving policy and actuator orchestration.",
+        .launch = .{
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "selfdrived", "ok", "control" },
+            .mode_arg_index = 3,
+        },
     },
 };
 
@@ -167,6 +207,11 @@ pub fn indexOf(id: []const u8) ?usize {
         if (std.mem.eql(u8, svc.id, id)) return idx;
     }
     return null;
+}
+
+pub fn descriptorFor(id: []const u8) ?*const ServiceDescriptor {
+    const index = indexOf(id) orelse return null;
+    return &services[index];
 }
 
 pub fn render(writer: anytype) !void {
@@ -189,4 +234,11 @@ test "critical service count stays explicit" {
 test "service lookup stays stable for runtime supervision" {
     try std.testing.expectEqual(@as(?usize, 5), indexOf("modeld"));
     try std.testing.expectEqual(@as(?usize, null), indexOf("missingd"));
+}
+
+test "service descriptors expose launch metadata for process hooks" {
+    const descriptor = descriptorFor("pandad").?;
+
+    try std.testing.expectEqualStrings("elixir", descriptor.launch.argv[0]);
+    try std.testing.expectEqual(@as(?usize, 3), descriptor.launch.mode_arg_index);
 }

@@ -1,7 +1,7 @@
 defmodule OpenpilotZig.ReplaySummary do
   def main do
     lines =
-      IO.stream(:stdio, :line)
+      input_stream()
       |> Stream.map(&String.trim/1)
       |> Enum.reject(&(&1 == ""))
 
@@ -94,6 +94,14 @@ defmodule OpenpilotZig.ReplaySummary do
       |> Enum.join(",")
 
     IO.puts("notable_notes=#{notes}")
+  end
+
+  defp input_stream do
+    case System.argv() do
+      [path] -> File.stream!(path, [], :line)
+      [] -> IO.stream(:stdio, :line)
+      _ -> raise("usage: elixir tools/elixir/replay_summary.exs [trace_path]")
+    end
   end
 end
 

@@ -2,6 +2,7 @@ const std = @import("std");
 const event_bus = @import("../cereal/bus.zig");
 const message = @import("../cereal/message.zig");
 const service = @import("../common/service.zig");
+const process = @import("process.zig");
 
 pub const HealthStatus = enum {
     nominal,
@@ -262,6 +263,103 @@ pub fn renderEvents(writer: anytype) !void {
     try demo.bus.render(writer);
 }
 
+pub fn renderLaunchPlan(writer: anytype) !void {
+    try writer.print("Runtime launch plan\n", .{});
+
+    var descriptors: [startup_plan.len]*const service.ServiceDescriptor = undefined;
+    for (startup_plan, 0..) |entry, index| {
+        descriptors[index] = service.descriptorFor(entry) orelse return error.UnknownService;
+    }
+
+    try process.renderPlan(writer, &descriptors);
+}
+
+pub fn renderLaunchDemo(
+    writer: anytype,
+    allocator: std.mem.Allocator,
+    fail_once_service: ?[]const u8,
+) !void {
+    var runtime_bus = event_bus.RuntimeBus.init();
+    var supervisor = Supervisor.init();
+    var injected_failure = false;
+
+    try writer.print("Supervised process launch demo\n", .{});
+    try writer.print("Failure injection: {s}\n", .{fail_once_service orelse "none"});
+
+    for (startup_plan, 0..) |entry, index| {
+        const descriptor = service.descriptorFor(entry) orelse return error.UnknownService;
+        var attempt: u32 = 0;
+
+        while (true) {
+            attempt += 1;
+            const should_fail = fail_once_service != null and
+                !injected_failure and
+                std.mem.eql(u8, fail_once_service.?, descriptor.id);
+            const mode_override: ?[]const u8 = if (should_fail) "fail" else null;
+            if (should_fail) injected_failure = true;
+
+            var execution = try process.run(allocator, descriptor.launch, mode_override);
+            defer execution.deinit(allocator);
+
+            const timestamp_ns = (@as(i128, @intCast(index)) * 10 + @as(i128, @intCast(attempt))) * 1_000_000;
+            var term_buffer: [32]u8 = undefined;
+            const term_label = process.termLabel(execution.term, &term_buffer);
+
+            if (execution.succeeded(descriptor.launch.expected_exit_code)) {
+                try supervisor.activate(descriptor.id, timestamp_ns, &runtime_bus, "process exited cleanly");
+                try writer.print(
+                    "{d}. {s} attempt {d} -> {s}, ready in {d} ms\n",
+                    .{ index + 1, descriptor.id, attempt, term_label, execution.duration_ms },
+                );
+                try renderExecutionOutput(writer, execution);
+                break;
+            }
+
+            try supervisor.fail(descriptor.id, timestamp_ns, &runtime_bus, "process exited with failure");
+            try writer.print(
+                "{d}. {s} attempt {d} -> {s}, failed in {d} ms\n",
+                .{ index + 1, descriptor.id, attempt, term_label, execution.duration_ms },
+            );
+            try renderExecutionOutput(writer, execution);
+
+            if (descriptor.restart_policy == .manual) {
+                try writer.print("   restart policy {s} -> manual intervention required\n", .{
+                    descriptor.restart_policy.label(),
+                });
+                return error.ManualRestartRequired;
+            }
+
+            try writer.print("   restart policy {s} -> retrying\n", .{
+                descriptor.restart_policy.label(),
+            });
+        }
+    }
+
+    const final = supervisor.snapshot(runtime_bus.len());
+    try writer.print("\nFinal runtime health\n", .{});
+    try supervisor.renderHealth(writer);
+    try writer.print("\nFinal snapshot: ready {d}, degraded {d}, failed {d}, restarts {d}, events {d}\n", .{
+        final.ready_services,
+        final.degraded_services,
+        final.failed_services,
+        final.total_restarts,
+        final.published_events,
+    });
+}
+
+fn renderExecutionOutput(writer: anytype, execution: process.ExecutionResult) !void {
+    const stdout = std.mem.trim(u8, execution.stdout, " \r\n\t");
+    const stderr = std.mem.trim(u8, execution.stderr, " \r\n\t");
+
+    if (stdout.len > 0) {
+        try writer.print("   stdout: {s}\n", .{stdout});
+    }
+
+    if (stderr.len > 0) {
+        try writer.print("   stderr: {s}\n", .{stderr});
+    }
+}
+
 test "startup plan ends with selfdrived" {
     try std.testing.expectEqualStrings("selfdrived", startup_plan[startup_plan.len - 1]);
 }
@@ -294,4 +392,11 @@ test "demo runtime publishes startup and degradation events" {
     try std.testing.expectEqual(@as(usize, 9), summary.published_events);
     try std.testing.expectEqualStrings("modeld", demo.bus.latest().?.service_id);
     try std.testing.expectEqual(message.ServiceState.degraded, demo.bus.latest().?.state);
+}
+
+test "launch plan includes process-backed descriptors for startup services" {
+    for (startup_plan) |entry| {
+        const descriptor = service.descriptorFor(entry).?;
+        try std.testing.expect(descriptor.launch.argv.len >= 4);
+    }
 }

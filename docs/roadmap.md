@@ -9,6 +9,7 @@
 ## Phase 2: Runtime
 
 - replace the demo supervisor with real process descriptors and execution hooks
+- turn the current short-lived launch demo into persistent supervision with restart loops
 - persist service health states and restart policy decisions
 - bridge the current typed message bus to source-compatible messaging boundaries
 - deepen the virtual hardware simulator until it can drive replay-safe runtime scenarios
