@@ -243,6 +243,7 @@ ticks=8
 - `milestone/simulator-dashboard-runtime-stream`
 - `milestone/runtime-daemon-live-stream`
 - `milestone/runtime-daemon-payloads`
+- `milestone/runtime-worker-telemetry`
 
 ### All Tags
 
@@ -262,3 +263,4 @@ ticks=8
 - `milestone/simulator-dashboard-runtime-stream`
 - `milestone/runtime-daemon-live-stream`
 - `milestone/runtime-daemon-payloads`
+- `milestone/runtime-worker-telemetry`

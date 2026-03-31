@@ -77,7 +77,8 @@
       "milestone/simulator-dashboard-streaming",
       "milestone/simulator-dashboard-runtime-stream",
       "milestone/runtime-daemon-live-stream",
-      "milestone/runtime-daemon-payloads"
+      "milestone/runtime-daemon-payloads",
+      "milestone/runtime-worker-telemetry"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -96,7 +97,8 @@
       "milestone/simulator-dashboard-streaming",
       "milestone/simulator-dashboard-runtime-stream",
       "milestone/runtime-daemon-live-stream",
-      "milestone/runtime-daemon-payloads"
+      "milestone/runtime-daemon-payloads",
+      "milestone/runtime-worker-telemetry"
     ]
   },
   "runtime": {
