@@ -192,6 +192,7 @@ ticks=8
 - `milestone/runtime-process-hooks`
 - `milestone/virtual-sensor-streams`
 - `milestone/virtual-payload-playback`
+- `milestone/cereal-playback-schemas`
 
 ### All Tags
 
@@ -204,3 +205,4 @@ ticks=8
 - `milestone/runtime-process-hooks`
 - `milestone/virtual-sensor-streams`
 - `milestone/virtual-payload-playback`
+- `milestone/cereal-playback-schemas`

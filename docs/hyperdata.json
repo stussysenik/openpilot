@@ -70,7 +70,8 @@
       "milestone/control-replay",
       "milestone/runtime-process-hooks",
       "milestone/virtual-sensor-streams",
-      "milestone/virtual-payload-playback"
+      "milestone/virtual-payload-playback",
+      "milestone/cereal-playback-schemas"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -82,7 +83,8 @@
       "milestone/control-replay",
       "milestone/runtime-process-hooks",
       "milestone/virtual-sensor-streams",
-      "milestone/virtual-payload-playback"
+      "milestone/virtual-payload-playback",
+      "milestone/cereal-playback-schemas"
     ]
   },
   "runtime": {
