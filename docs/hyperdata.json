@@ -71,7 +71,8 @@
       "milestone/runtime-process-hooks",
       "milestone/virtual-sensor-streams",
       "milestone/virtual-payload-playback",
-      "milestone/cereal-playback-schemas"
+      "milestone/cereal-playback-schemas",
+      "milestone/runtime-message-bus"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -84,7 +85,8 @@
       "milestone/runtime-process-hooks",
       "milestone/virtual-sensor-streams",
       "milestone/virtual-payload-playback",
-      "milestone/cereal-playback-schemas"
+      "milestone/cereal-playback-schemas",
+      "milestone/runtime-message-bus"
     ]
   },
   "runtime": {

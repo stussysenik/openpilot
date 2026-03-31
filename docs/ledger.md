@@ -211,6 +211,7 @@ ticks=8
 - `milestone/virtual-sensor-streams`
 - `milestone/virtual-payload-playback`
 - `milestone/cereal-playback-schemas`
+- `milestone/runtime-message-bus`
 
 ### All Tags
 
@@ -224,3 +225,4 @@ ticks=8
 - `milestone/virtual-sensor-streams`
 - `milestone/virtual-payload-playback`
 - `milestone/cereal-playback-schemas`
+- `milestone/runtime-message-bus`
