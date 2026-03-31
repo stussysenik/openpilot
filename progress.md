@@ -18,8 +18,8 @@ Last updated: 2026-03-31
 | `common` | scaffolded | configuration and shared runtime types exist |
 | `cereal` | in-progress | typed message surface now includes an in-memory event bus |
 | `system/manager` | in-progress | service descriptors, health states, event publication, and process launch hooks exist |
-| `system/hardware` | in-progress | virtual hardware simulator exists for CAN, camera, GPS, and override scenarios |
-| `selfdrive/control` | in-progress | replay analysis and risk scoring now run over virtual hardware scenarios |
+| `system/hardware` | in-progress | virtual hardware simulator now models CAN traffic, camera frames, GPS quality, and guardrail-worthy stream degradation |
+| `selfdrive/control` | in-progress | replay analysis and risk scoring now run over virtual hardware scenarios with stream-based planner guardrails |
 | `selfdrive/location` | planned | no localization pipeline yet |
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
@@ -32,7 +32,7 @@ Last updated: 2026-03-31
 | Phase | Exit criteria | Status |
 | --- | --- | --- |
 | Foundation | build, test, docs, semantic-release, subsystem inventory | validated |
-| Runtime | service lifecycle, configuration, event publication, process launch hooks | in-progress |
+| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream modeling | in-progress |
 | Vehicle control | planner inputs, controller outputs, replay tests | planned |
 | Hardware bridge | CAN, camera, sensor, watchdog integrations | planned |
 | Safety validation | simulator, log replay, hardware-in-loop checks | planned |
@@ -41,7 +41,7 @@ Last updated: 2026-03-31
 
 1. Expand the launch demo from short-lived child processes into long-running supervised daemons.
 2. Expand the replay runner from scalar commands into planner and actuator state models.
-3. Expand virtual hardware beyond scalar faults into camera/CAN packet streams.
+3. Turn the current stream-quality simulator into packet/frame payload playback for CAN and camera paths.
 4. Keep generated ledger and hyperdata outputs in sync with every runtime milestone.
 5. Bridge simulator traces to source-compatible messaging boundaries.
 

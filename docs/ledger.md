@@ -67,10 +67,14 @@ Runtime launch plan
 ```text
 anomaly_notes=camera-drop,can-fault,gps-jitter
 avg_speed_mps=6.0
-camera_fault_ticks=1
-can_fault_ticks=1
-gps_fault_ticks=1
+degraded_stream_ticks=2
+failed_stream_ticks=1
 max_brake_percent=100.0
+max_camera_latency_ms=180
+max_gps_horizontal_error_m=6.5
+min_camera_frames=2
+min_can_rx_frames=0
+min_gps_satellites=4
 override_ticks=1
 peak_degraded_services=4
 peak_failed_services=3
@@ -81,8 +85,9 @@ ticks=8
 
 ```text
 caution_ticks=2
+guardrail_ticks=3
 intervention_ticks=2
-max_abs_jerk_mps3=7.0
+max_abs_jerk_mps3=7.55
 max_brake_percent=100.0
 nominal_ticks=4
 notable_notes=camera-drop,can-fault,driver-override,gps-jitter

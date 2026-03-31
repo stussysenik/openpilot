@@ -39,6 +39,13 @@ Without a car or device harness, the rewrite is still meaningful if the simulate
 
 This is not a substitute for hardware validation, but it is enough to verify dependency ordering, degraded-state behavior, recovery paths, and controller outputs.
 
+The simulator has now moved one step closer to real hardware semantics:
+
+- CAN is represented as traffic volume instead of only up/down state
+- camera health is derived from frame delivery and latency
+- GPS health is derived from satellite count and horizontal error
+- control guardrails clamp planner intent when stream quality drops
+
 ### 5. Simulator-First Control
 
 Vehicle control is introduced behind clear inputs and outputs. The first controller code in `src/openpilot/selfdrive/controller.zig` is intentionally small:
@@ -55,6 +62,7 @@ The next layer now exists as well: replay analysis over virtual hardware scenari
 - nominal vs caution vs intervention ticks
 - braking spikes and jerk
 - degraded runtime influence on control decisions
+- stream-triggered guardrail activations
 - override and recovery behavior
 
 ### 6. Documentation As Part Of The Runtime

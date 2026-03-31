@@ -28,6 +28,7 @@ pub const ReplaySummary = struct {
     caution_ticks: usize = 0,
     intervention_ticks: usize = 0,
     override_ticks: usize = 0,
+    guardrail_ticks: usize = 0,
     degraded_ticks: usize = 0,
     failed_ticks: usize = 0,
     max_brake_percent: f32 = 0,
@@ -51,11 +52,13 @@ pub fn renderReplay(writer: anytype, allocator: std.mem.Allocator, path: ?[]cons
         updateSummary(&summary, sample);
 
         try writer.print(
-            "{d}. {d} ms risk {s} accel {d:.2} brake {d:.2} steer {d:.2} jerk {d:.2}\n",
+            "{d}. {d} ms risk {s} request {d:.2} plan {d:.2} accel {d:.2} brake {d:.2} steer {d:.2} jerk {d:.2}\n",
             .{
                 index + 1,
                 sample.result.step.tick_ms,
                 sample.risk.label(),
+                sample.result.step.target_speed_mps,
+                sample.result.plan.target_speed_mps,
                 sample.result.command.accel_mps2,
                 sample.result.command.brake_percent,
                 sample.result.command.steering_torque,
@@ -63,8 +66,12 @@ pub fn renderReplay(writer: anytype, allocator: std.mem.Allocator, path: ?[]cons
             },
         );
         try writer.print(
-            "   runtime ready={d} degraded={d} failed={d} override={s} note={s}\n",
+            "   sensors can={s} camera={s} gps={s} guardrail={s} ready={d} degraded={d} failed={d} override={s} note={s}\n",
             .{
+                sample.result.sensors.can.label(),
+                sample.result.sensors.camera.label(),
+                sample.result.sensors.gps.label(),
+                boolLabel(sample.result.guardrailActive()),
                 sample.result.snapshot.ready_services,
                 sample.result.snapshot.degraded_services,
                 sample.result.snapshot.failed_services,
@@ -78,12 +85,13 @@ pub fn renderReplay(writer: anytype, allocator: std.mem.Allocator, path: ?[]cons
     }
 
     try writer.print(
-        "\nReplay summary: nominal {d}, caution {d}, intervention {d}, overrides {d}, max brake {d:.2}, max |jerk| {d:.2}\n",
+        "\nReplay summary: nominal {d}, caution {d}, intervention {d}, overrides {d}, guardrails {d}, max brake {d:.2}, max |jerk| {d:.2}\n",
         .{
             summary.nominal_ticks,
             summary.caution_ticks,
             summary.intervention_ticks,
             summary.override_ticks,
+            summary.guardrail_ticks,
             summary.max_brake_percent,
             summary.max_abs_jerk_mps3,
         },
@@ -99,24 +107,29 @@ pub fn renderTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const
     var previous_tick_ms: ?u32 = null;
 
     try writer.print(
-        "tick_ms|risk|speed_mps|target_speed_mps|accel_mps2|brake_percent|steering_torque|jerk_mps3|override|ready_services|degraded_services|failed_services|note\n",
+        "tick_ms|risk|speed_mps|target_speed_mps|effective_target_speed_mps|accel_mps2|brake_percent|steering_torque|jerk_mps3|override|guardrail|can_state|camera_state|gps_state|ready_services|degraded_services|failed_services|note\n",
         .{},
     );
 
     for (scenario.steps) |step| {
         const sample = try runSample(&state, step, previous_accel, previous_tick_ms);
         try writer.print(
-            "{d}|{s}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{s}|{d}|{d}|{d}|{s}\n",
+            "{d}|{s}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{s}|{s}|{s}|{s}|{s}|{d}|{d}|{d}|{s}\n",
             .{
                 sample.result.step.tick_ms,
                 sample.risk.label(),
                 sample.result.step.speed_mps,
                 sample.result.step.target_speed_mps,
+                sample.result.plan.target_speed_mps,
                 sample.result.command.accel_mps2,
                 sample.result.command.brake_percent,
                 sample.result.command.steering_torque,
                 sample.jerk_mps3,
                 boolLabel(sample.result.step.driver_override),
+                boolLabel(sample.result.guardrailActive()),
+                sample.result.sensors.can.label(),
+                sample.result.sensors.camera.label(),
+                sample.result.sensors.gps.label(),
                 sample.result.snapshot.ready_services,
                 sample.result.snapshot.degraded_services,
                 sample.result.snapshot.failed_services,
@@ -194,6 +207,7 @@ fn computeJerk(
 fn updateSummary(summary: *ReplaySummary, sample: ReplaySample) void {
     summary.ticks += 1;
     if (sample.result.step.driver_override) summary.override_ticks += 1;
+    if (sample.result.guardrailActive()) summary.guardrail_ticks += 1;
     if (sample.result.snapshot.degraded_services > 0) summary.degraded_ticks += 1;
     if (sample.result.snapshot.failed_services > 0) summary.failed_ticks += 1;
     summary.max_brake_percent = @max(summary.max_brake_percent, sample.result.command.brake_percent);
@@ -216,6 +230,7 @@ test "replay summary flags caution and intervention ticks" {
     try std.testing.expectEqual(@as(usize, 8), summary.ticks);
     try std.testing.expect(summary.caution_ticks > 0);
     try std.testing.expect(summary.intervention_ticks > 0);
+    try std.testing.expect(summary.guardrail_ticks > 0);
     try std.testing.expect(summary.max_brake_percent >= 100.0);
 }
 

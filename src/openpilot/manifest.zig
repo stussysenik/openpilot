@@ -76,7 +76,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "runtime",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Virtual hardware abstraction now exists for simulator-first sensors, CAN, and recovery testing.",
+        .notes = "Virtual hardware abstraction now models simulator-first CAN traffic, camera frames, GPS quality, and recovery testing.",
         .depends_on = &.{"common"},
     },
     .{
@@ -86,7 +86,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "vehicle",
         .status = .in_progress,
         .priority = 1,
-        .notes = "Simulator-first actuator control path now includes replay analysis and risk scoring.",
+        .notes = "Simulator-first actuator control path now includes replay analysis, risk scoring, and sensor-driven guardrails.",
         .depends_on = &.{ "common", "cereal", "system/manager" },
     },
     .{

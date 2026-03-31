@@ -4,16 +4,47 @@ const manager = @import("../manager.zig");
 const controller = @import("../../selfdrive/controller.zig");
 const event_bus = @import("../../cereal/bus.zig");
 
+pub const StreamHealth = enum {
+    nominal,
+    degraded,
+    failed,
+
+    pub fn label(self: StreamHealth) []const u8 {
+        return switch (self) {
+            .nominal => "nominal",
+            .degraded => "degraded",
+            .failed => "failed",
+        };
+    }
+};
+
 pub const VirtualStep = struct {
     tick_ms: u32,
     speed_mps: f32,
     target_speed_mps: f32,
     target_curvature: f32,
-    can_ok: bool,
-    camera_ok: bool,
-    gps_ok: bool,
+    can_rx_frames: u16,
+    can_tx_frames: u16,
+    camera_frames: u16,
+    camera_latency_ms: u16,
+    gps_satellites: u8,
+    gps_horizontal_error_m: f32,
     driver_override: bool,
     note: []const u8,
+};
+
+pub const SensorAssessment = struct {
+    can: StreamHealth,
+    camera: StreamHealth,
+    gps: StreamHealth,
+
+    pub fn anyDegraded(self: SensorAssessment) bool {
+        return self.can == .degraded or self.camera == .degraded or self.gps == .degraded;
+    }
+
+    pub fn anyFailed(self: SensorAssessment) bool {
+        return self.can == .failed or self.camera == .failed or self.gps == .failed;
+    }
 };
 
 pub const Scenario = struct {
@@ -36,11 +67,27 @@ pub const SimulationState = struct {
 
 pub const StepResult = struct {
     step: VirtualStep,
+    plan: controller.PlannerOutput,
     command: controller.ActuatorCommand,
+    sensors: SensorAssessment,
     snapshot: manager.RuntimeSnapshot,
+
+    pub fn guardrailActive(self: StepResult) bool {
+        return @abs(self.plan.target_speed_mps - self.step.target_speed_mps) > 0.01 or
+            @abs(self.plan.target_curvature - self.step.target_curvature) > 0.0001;
+    }
 };
 
 const builtin_name = "virtual-commute";
+const legacy_header =
+    "tick_ms,speed_mps,target_speed_mps,target_curvature,can_ok,camera_ok,gps_ok,driver_override,note";
+const stream_header =
+    "tick_ms,speed_mps,target_speed_mps,target_curvature,can_rx_frames,can_tx_frames,camera_frames,camera_latency_ms,gps_satellites,gps_horizontal_error_m,driver_override,note";
+
+const ScenarioFormat = enum {
+    legacy,
+    streams,
+};
 
 pub const builtin_steps = [_]VirtualStep{
     .{
@@ -48,9 +95,12 @@ pub const builtin_steps = [_]VirtualStep{
         .speed_mps = 0.0,
         .target_speed_mps = 4.0,
         .target_curvature = 0.0,
-        .can_ok = true,
-        .camera_ok = true,
-        .gps_ok = true,
+        .can_rx_frames = 128,
+        .can_tx_frames = 42,
+        .camera_frames = 12,
+        .camera_latency_ms = 24,
+        .gps_satellites = 10,
+        .gps_horizontal_error_m = 0.7,
         .driver_override = false,
         .note = "boot-rollout",
     },
@@ -59,9 +109,12 @@ pub const builtin_steps = [_]VirtualStep{
         .speed_mps = 3.0,
         .target_speed_mps = 8.0,
         .target_curvature = 0.01,
-        .can_ok = true,
-        .camera_ok = true,
-        .gps_ok = true,
+        .can_rx_frames = 122,
+        .can_tx_frames = 40,
+        .camera_frames = 12,
+        .camera_latency_ms = 28,
+        .gps_satellites = 10,
+        .gps_horizontal_error_m = 0.8,
         .driver_override = false,
         .note = "merge-lane",
     },
@@ -70,42 +123,54 @@ pub const builtin_steps = [_]VirtualStep{
         .speed_mps = 7.0,
         .target_speed_mps = 11.0,
         .target_curvature = 0.03,
-        .can_ok = true,
-        .camera_ok = true,
-        .gps_ok = true,
+        .can_rx_frames = 118,
+        .can_tx_frames = 39,
+        .camera_frames = 12,
+        .camera_latency_ms = 31,
+        .gps_satellites = 9,
+        .gps_horizontal_error_m = 0.9,
         .driver_override = false,
         .note = "highway-bend",
     },
     .{
         .tick_ms = 1500,
         .speed_mps = 10.0,
-        .target_speed_mps = 10.0,
+        .target_speed_mps = 12.0,
         .target_curvature = 0.04,
-        .can_ok = true,
-        .camera_ok = false,
-        .gps_ok = true,
+        .can_rx_frames = 112,
+        .can_tx_frames = 36,
+        .camera_frames = 2,
+        .camera_latency_ms = 180,
+        .gps_satellites = 9,
+        .gps_horizontal_error_m = 1.0,
         .driver_override = false,
         .note = "camera-drop",
     },
     .{
         .tick_ms = 2000,
         .speed_mps = 9.0,
-        .target_speed_mps = 9.0,
+        .target_speed_mps = 10.5,
         .target_curvature = 0.02,
-        .can_ok = true,
-        .camera_ok = true,
-        .gps_ok = false,
+        .can_rx_frames = 108,
+        .can_tx_frames = 34,
+        .camera_frames = 11,
+        .camera_latency_ms = 35,
+        .gps_satellites = 4,
+        .gps_horizontal_error_m = 6.5,
         .driver_override = false,
         .note = "gps-jitter",
     },
     .{
         .tick_ms = 2500,
         .speed_mps = 8.0,
-        .target_speed_mps = 0.0,
+        .target_speed_mps = 9.0,
         .target_curvature = 0.0,
-        .can_ok = false,
-        .camera_ok = true,
-        .gps_ok = true,
+        .can_rx_frames = 0,
+        .can_tx_frames = 0,
+        .camera_frames = 10,
+        .camera_latency_ms = 42,
+        .gps_satellites = 8,
+        .gps_horizontal_error_m = 1.2,
         .driver_override = false,
         .note = "can-fault",
     },
@@ -114,9 +179,12 @@ pub const builtin_steps = [_]VirtualStep{
         .speed_mps = 6.0,
         .target_speed_mps = 6.0,
         .target_curvature = 0.01,
-        .can_ok = true,
-        .camera_ok = true,
-        .gps_ok = true,
+        .can_rx_frames = 126,
+        .can_tx_frames = 41,
+        .camera_frames = 12,
+        .camera_latency_ms = 27,
+        .gps_satellites = 9,
+        .gps_horizontal_error_m = 0.8,
         .driver_override = true,
         .note = "driver-override",
     },
@@ -125,9 +193,12 @@ pub const builtin_steps = [_]VirtualStep{
         .speed_mps = 5.0,
         .target_speed_mps = 7.0,
         .target_curvature = 0.02,
-        .can_ok = true,
-        .camera_ok = true,
-        .gps_ok = true,
+        .can_rx_frames = 130,
+        .can_tx_frames = 44,
+        .camera_frames = 13,
+        .camera_latency_ms = 23,
+        .gps_satellites = 11,
+        .gps_horizontal_error_m = 0.6,
         .driver_override = false,
         .note = "recovery",
     },
@@ -148,6 +219,7 @@ pub fn loadScenario(allocator: std.mem.Allocator, path: ?[]const u8) !Scenario {
     var parsed = std.array_list.Managed(VirtualStep).init(allocator);
     errdefer parsed.deinit();
 
+    var format: ?ScenarioFormat = null;
     var saw_header = false;
     var lines = std.mem.tokenizeScalar(u8, bytes, '\n');
     while (lines.next()) |raw_line| {
@@ -155,14 +227,17 @@ pub fn loadScenario(allocator: std.mem.Allocator, path: ?[]const u8) !Scenario {
         if (line.len == 0 or line[0] == '#') continue;
 
         if (!saw_header) {
-            if (!std.mem.eql(u8, line, "tick_ms,speed_mps,target_speed_mps,target_curvature,can_ok,camera_ok,gps_ok,driver_override,note")) {
+            format = if (std.mem.eql(u8, line, stream_header))
+                .streams
+            else if (std.mem.eql(u8, line, legacy_header))
+                .legacy
+            else
                 return error.InvalidScenarioHeader;
-            }
             saw_header = true;
             continue;
         }
 
-        try parsed.append(try parseStep(line));
+        try parsed.append(try parseStep(line, format.?));
     }
 
     if (!saw_header or parsed.items.len == 0) return error.EmptyScenario;
@@ -188,24 +263,32 @@ pub fn renderSimulation(writer: anytype, allocator: std.mem.Allocator, path: ?[]
     for (scenario.steps, 0..) |step, index| {
         const result = try simulateStep(&state, step);
         try writer.print(
-            "{d}. {d} ms speed {d:.2} -> {d:.2} accel {d:.2} brake {d:.2} steer {d:.2}\n",
+            "{d}. {d} ms speed {d:.2} -> request {d:.2} plan {d:.2} accel {d:.2} brake {d:.2} steer {d:.2}\n",
             .{
                 index + 1,
                 result.step.tick_ms,
                 result.step.speed_mps,
                 result.step.target_speed_mps,
+                result.plan.target_speed_mps,
                 result.command.accel_mps2,
                 result.command.brake_percent,
                 result.command.steering_torque,
             },
         );
         try writer.print(
-            "   sensors can={s} camera={s} gps={s} override={s} note={s}\n",
+            "   streams can {d}/{d} [{s}] camera {d}f {d} ms [{s}] gps {d} sats {d:.1} m [{s}] override={s} guardrail={s} note={s}\n",
             .{
-                boolLabel(result.step.can_ok),
-                boolLabel(result.step.camera_ok),
-                boolLabel(result.step.gps_ok),
+                result.step.can_rx_frames,
+                result.step.can_tx_frames,
+                result.sensors.can.label(),
+                result.step.camera_frames,
+                result.step.camera_latency_ms,
+                result.sensors.camera.label(),
+                result.step.gps_satellites,
+                result.step.gps_horizontal_error_m,
+                result.sensors.gps.label(),
                 boolLabel(result.step.driver_override),
+                boolLabel(result.guardrailActive()),
                 result.step.note,
             },
         );
@@ -239,7 +322,7 @@ pub fn renderTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const
     var state = try initSimulationState();
 
     try writer.print(
-        "tick_ms|speed_mps|target_speed_mps|accel_mps2|brake_percent|steering_torque|can_ok|camera_ok|gps_ok|driver_override|ready_services|degraded_services|failed_services|note\n",
+        "tick_ms|speed_mps|target_speed_mps|effective_target_speed_mps|accel_mps2|brake_percent|steering_torque|can_rx_frames|can_tx_frames|camera_frames|camera_latency_ms|gps_satellites|gps_horizontal_error_m|driver_override|can_state|camera_state|gps_state|ready_services|degraded_services|failed_services|note\n",
         .{},
     );
 
@@ -247,18 +330,25 @@ pub fn renderTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const
         const result = try simulateStep(&state, step);
 
         try writer.print(
-            "{d}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{s}|{s}|{s}|{s}|{d}|{d}|{d}|{s}\n",
+            "{d}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d}|{d}|{d}|{d}|{d}|{d:.2}|{s}|{s}|{s}|{s}|{d}|{d}|{d}|{s}\n",
             .{
                 result.step.tick_ms,
                 result.step.speed_mps,
                 result.step.target_speed_mps,
+                result.plan.target_speed_mps,
                 result.command.accel_mps2,
                 result.command.brake_percent,
                 result.command.steering_torque,
-                boolLabel(result.step.can_ok),
-                boolLabel(result.step.camera_ok),
-                boolLabel(result.step.gps_ok),
+                result.step.can_rx_frames,
+                result.step.can_tx_frames,
+                result.step.camera_frames,
+                result.step.camera_latency_ms,
+                result.step.gps_satellites,
+                result.step.gps_horizontal_error_m,
                 boolLabel(result.step.driver_override),
+                result.sensors.can.label(),
+                result.sensors.camera.label(),
+                result.sensors.gps.label(),
                 result.snapshot.ready_services,
                 result.snapshot.degraded_services,
                 result.snapshot.failed_services,
@@ -279,17 +369,18 @@ pub fn initSimulationState() !SimulationState {
 
 pub fn simulateStep(state: *SimulationState, step: VirtualStep) !StepResult {
     const tick_ns = @as(i128, @intCast(step.tick_ms)) * 1_000_000;
-    try applyHardwareState(&state.supervisor, &state.bus, step, tick_ns);
+    const sensors = assessStep(step);
+    try applyHardwareState(&state.supervisor, &state.bus, sensors, tick_ns);
 
-    const command = controller.computeCommand(.{
-        .target_speed_mps = step.target_speed_mps,
-        .target_curvature = step.target_curvature,
-        .driver_override = step.driver_override,
-    }, step.speed_mps);
+    const plan = derivePlannerOutput(step, sensors);
+
+    const command = controller.computeCommand(plan, step.speed_mps);
 
     return .{
         .step = step,
+        .plan = plan,
         .command = command,
+        .sensors = sensors,
         .snapshot = state.supervisor.snapshot(state.bus.len()),
     };
 }
@@ -297,44 +388,54 @@ pub fn simulateStep(state: *SimulationState, step: VirtualStep) !StepResult {
 fn applyHardwareState(
     supervisor: *manager.Supervisor,
     runtime_bus: *event_bus.RuntimeBus,
-    step: VirtualStep,
+    sensors: SensorAssessment,
     tick_ns: i128,
 ) !void {
-    if (step.can_ok) {
-        try transitionIfNeeded(supervisor, runtime_bus, "pandad", .ready, tick_ns, "can recovered");
-    } else {
-        try transitionIfNeeded(supervisor, runtime_bus, "pandad", .failed, tick_ns, "can fault");
+    switch (sensors.can) {
+        .nominal => try transitionIfNeeded(supervisor, runtime_bus, "pandad", .ready, tick_ns, "can traffic nominal"),
+        .degraded => try transitionIfNeeded(supervisor, runtime_bus, "pandad", .degraded, tick_ns, "can traffic degraded"),
+        .failed => try transitionIfNeeded(supervisor, runtime_bus, "pandad", .failed, tick_ns, "can traffic lost"),
     }
 
-    if (step.camera_ok) {
-        try transitionIfNeeded(supervisor, runtime_bus, "camerad", .ready, tick_ns, "camera nominal");
-        try transitionIfNeeded(supervisor, runtime_bus, "modeld", .ready, tick_ns, "perception nominal");
-        try transitionIfNeeded(supervisor, runtime_bus, "monitoringd", .ready, tick_ns, "driver monitoring nominal");
-    } else {
-        try transitionIfNeeded(supervisor, runtime_bus, "camerad", .degraded, tick_ns, "camera degraded");
-        try transitionIfNeeded(supervisor, runtime_bus, "modeld", .degraded, tick_ns, "camera degraded");
-        try transitionIfNeeded(supervisor, runtime_bus, "monitoringd", .degraded, tick_ns, "camera degraded");
+    switch (sensors.camera) {
+        .nominal => {
+            try transitionIfNeeded(supervisor, runtime_bus, "camerad", .ready, tick_ns, "camera stream nominal");
+            try transitionIfNeeded(supervisor, runtime_bus, "modeld", .ready, tick_ns, "perception nominal");
+            try transitionIfNeeded(supervisor, runtime_bus, "monitoringd", .ready, tick_ns, "driver monitoring nominal");
+        },
+        .degraded => {
+            try transitionIfNeeded(supervisor, runtime_bus, "camerad", .degraded, tick_ns, "camera stream degraded");
+            try transitionIfNeeded(supervisor, runtime_bus, "modeld", .degraded, tick_ns, "perception degraded");
+            try transitionIfNeeded(supervisor, runtime_bus, "monitoringd", .degraded, tick_ns, "driver monitoring degraded");
+        },
+        .failed => {
+            try transitionIfNeeded(supervisor, runtime_bus, "camerad", .failed, tick_ns, "camera stream lost");
+            try transitionIfNeeded(supervisor, runtime_bus, "modeld", .failed, tick_ns, "perception lost");
+            try transitionIfNeeded(supervisor, runtime_bus, "monitoringd", .failed, tick_ns, "driver monitoring lost");
+        },
     }
 
-    if (!step.can_ok) {
+    if (sensors.can == .failed) {
         try transitionIfNeeded(supervisor, runtime_bus, "locationd", .failed, tick_ns, "can dependency lost");
-    } else if (step.gps_ok) {
-        try transitionIfNeeded(supervisor, runtime_bus, "locationd", .ready, tick_ns, "gps nominal");
     } else {
-        try transitionIfNeeded(supervisor, runtime_bus, "locationd", .degraded, tick_ns, "gps degraded");
+        switch (sensors.gps) {
+            .nominal => try transitionIfNeeded(supervisor, runtime_bus, "locationd", .ready, tick_ns, "gps solution nominal"),
+            .degraded => try transitionIfNeeded(supervisor, runtime_bus, "locationd", .degraded, tick_ns, "gps solution degraded"),
+            .failed => try transitionIfNeeded(supervisor, runtime_bus, "locationd", .failed, tick_ns, "gps solution lost"),
+        }
     }
 
-    if (!step.can_ok) {
-        try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .failed, tick_ns, "vehicle bus fault");
+    if (sensors.anyFailed()) {
+        try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .failed, tick_ns, "critical sensor stream lost");
         return;
     }
 
-    if (!step.camera_ok or !step.gps_ok) {
-        try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .degraded, tick_ns, "sensor degraded");
+    if (sensors.anyDegraded()) {
+        try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .degraded, tick_ns, "sensor stream degraded");
         return;
     }
 
-    try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .ready, tick_ns, "control nominal");
+    try transitionIfNeeded(supervisor, runtime_bus, "selfdrived", .ready, tick_ns, "control streams nominal");
 }
 
 fn transitionIfNeeded(
@@ -356,7 +457,123 @@ fn transitionIfNeeded(
     }
 }
 
-fn parseStep(line: []const u8) !VirtualStep {
+fn assessStep(step: VirtualStep) SensorAssessment {
+    return .{
+        .can = assessCan(step),
+        .camera = assessCamera(step),
+        .gps = assessGps(step),
+    };
+}
+
+fn assessCan(step: VirtualStep) StreamHealth {
+    if (step.can_rx_frames == 0 or step.can_tx_frames == 0) return .failed;
+    if (step.can_rx_frames < 40 or step.can_tx_frames < 10) return .failed;
+    if (step.can_rx_frames < 90 or step.can_tx_frames < 28) return .degraded;
+    return .nominal;
+}
+
+fn assessCamera(step: VirtualStep) StreamHealth {
+    if (step.camera_frames == 0) return .failed;
+    if (step.camera_frames < 2 or step.camera_latency_ms > 240) return .failed;
+    if (step.camera_frames < 8 or step.camera_latency_ms > 120) return .degraded;
+    return .nominal;
+}
+
+fn assessGps(step: VirtualStep) StreamHealth {
+    if (step.gps_satellites < 3 or step.gps_horizontal_error_m > 12.0) return .failed;
+    if (step.gps_satellites < 6 or step.gps_horizontal_error_m > 4.5) return .degraded;
+    return .nominal;
+}
+
+fn derivePlannerOutput(step: VirtualStep, sensors: SensorAssessment) controller.PlannerOutput {
+    var target_speed_mps = step.target_speed_mps;
+    var target_curvature = step.target_curvature;
+
+    switch (sensors.can) {
+        .nominal => {},
+        .degraded => {
+            target_speed_mps = @min(target_speed_mps, step.speed_mps + 0.5);
+            target_curvature *= 0.75;
+        },
+        .failed => {
+            target_speed_mps = 0.0;
+            target_curvature = 0.0;
+        },
+    }
+
+    switch (sensors.camera) {
+        .nominal => {},
+        .degraded => {
+            target_speed_mps = @min(target_speed_mps, step.speed_mps);
+            target_curvature *= 0.65;
+        },
+        .failed => {
+            target_speed_mps = @min(target_speed_mps, step.speed_mps);
+            target_curvature = 0.0;
+        },
+    }
+
+    switch (sensors.gps) {
+        .nominal => {},
+        .degraded => {
+            target_speed_mps = @min(target_speed_mps, step.speed_mps + 0.5);
+            target_curvature *= 0.85;
+        },
+        .failed => {
+            target_speed_mps = @min(target_speed_mps, step.speed_mps);
+            target_curvature *= 0.5;
+        },
+    }
+
+    return .{
+        .target_speed_mps = target_speed_mps,
+        .target_curvature = target_curvature,
+        .driver_override = step.driver_override,
+    };
+}
+
+fn parseStep(line: []const u8, format: ScenarioFormat) !VirtualStep {
+    return switch (format) {
+        .legacy => try parseLegacyStep(line),
+        .streams => try parseStreamStep(line),
+    };
+}
+
+fn parseStreamStep(line: []const u8) !VirtualStep {
+    var fields = std.mem.tokenizeScalar(u8, line, ',');
+
+    const tick_ms = try parseU32(fields.next() orelse return error.InvalidScenarioRow);
+    const speed_mps = try parseF32(fields.next() orelse return error.InvalidScenarioRow);
+    const target_speed_mps = try parseF32(fields.next() orelse return error.InvalidScenarioRow);
+    const target_curvature = try parseF32(fields.next() orelse return error.InvalidScenarioRow);
+    const can_rx_frames = try parseU16(fields.next() orelse return error.InvalidScenarioRow);
+    const can_tx_frames = try parseU16(fields.next() orelse return error.InvalidScenarioRow);
+    const camera_frames = try parseU16(fields.next() orelse return error.InvalidScenarioRow);
+    const camera_latency_ms = try parseU16(fields.next() orelse return error.InvalidScenarioRow);
+    const gps_satellites = try parseU8(fields.next() orelse return error.InvalidScenarioRow);
+    const gps_horizontal_error_m = try parseF32(fields.next() orelse return error.InvalidScenarioRow);
+    const driver_override = try parseBool(fields.next() orelse return error.InvalidScenarioRow);
+    const note = std.mem.trim(u8, fields.next() orelse return error.InvalidScenarioRow, " \r\t");
+
+    if (fields.next() != null) return error.InvalidScenarioRow;
+
+    return .{
+        .tick_ms = tick_ms,
+        .speed_mps = speed_mps,
+        .target_speed_mps = target_speed_mps,
+        .target_curvature = target_curvature,
+        .can_rx_frames = can_rx_frames,
+        .can_tx_frames = can_tx_frames,
+        .camera_frames = camera_frames,
+        .camera_latency_ms = camera_latency_ms,
+        .gps_satellites = gps_satellites,
+        .gps_horizontal_error_m = gps_horizontal_error_m,
+        .driver_override = driver_override,
+        .note = note,
+    };
+}
+
+fn parseLegacyStep(line: []const u8) !VirtualStep {
     var fields = std.mem.tokenizeScalar(u8, line, ',');
 
     const tick_ms = try parseU32(fields.next() orelse return error.InvalidScenarioRow);
@@ -376,9 +593,12 @@ fn parseStep(line: []const u8) !VirtualStep {
         .speed_mps = speed_mps,
         .target_speed_mps = target_speed_mps,
         .target_curvature = target_curvature,
-        .can_ok = can_ok,
-        .camera_ok = camera_ok,
-        .gps_ok = gps_ok,
+        .can_rx_frames = if (can_ok) 120 else 0,
+        .can_tx_frames = if (can_ok) 40 else 0,
+        .camera_frames = if (camera_ok) 12 else 2,
+        .camera_latency_ms = if (camera_ok) 28 else 180,
+        .gps_satellites = if (gps_ok) 10 else 4,
+        .gps_horizontal_error_m = if (gps_ok) 0.8 else 6.5,
         .driver_override = driver_override,
         .note = note,
     };
@@ -395,6 +615,14 @@ fn parseU32(raw: []const u8) !u32 {
     return std.fmt.parseInt(u32, std.mem.trim(u8, raw, " \r\t"), 10);
 }
 
+fn parseU16(raw: []const u8) !u16 {
+    return std.fmt.parseInt(u16, std.mem.trim(u8, raw, " \r\t"), 10);
+}
+
+fn parseU8(raw: []const u8) !u8 {
+    return std.fmt.parseInt(u8, std.mem.trim(u8, raw, " \r\t"), 10);
+}
+
 fn parseF32(raw: []const u8) !f32 {
     return std.fmt.parseFloat(f32, std.mem.trim(u8, raw, " \r\t"));
 }
@@ -403,20 +631,29 @@ fn boolLabel(value: bool) []const u8 {
     return if (value) "true" else "false";
 }
 
-test "builtin scenario exercises camera, gps, can, and override cases" {
+test "builtin scenario exercises degraded streams, faults, and override cases" {
     try std.testing.expectEqual(@as(usize, 8), builtin_steps.len);
-    try std.testing.expect(!builtin_steps[3].camera_ok);
-    try std.testing.expect(!builtin_steps[4].gps_ok);
-    try std.testing.expect(!builtin_steps[5].can_ok);
+    try std.testing.expectEqual(StreamHealth.degraded, assessCamera(builtin_steps[3]));
+    try std.testing.expectEqual(StreamHealth.degraded, assessGps(builtin_steps[4]));
+    try std.testing.expectEqual(StreamHealth.failed, assessCan(builtin_steps[5]));
     try std.testing.expect(builtin_steps[6].driver_override);
 }
 
-test "parse scenario row" {
-    const row = "500,3.0,8.0,0.01,true,false,true,false,camera-drop";
-    const step = try parseStep(row);
+test "parse stream scenario row" {
+    const row = "500,3.0,8.0,0.01,122,40,5,140,4,6.5,false,camera-drop";
+    const step = try parseStreamStep(row);
 
     try std.testing.expectEqual(@as(u32, 500), step.tick_ms);
-    try std.testing.expect(step.can_ok);
-    try std.testing.expect(!step.camera_ok);
+    try std.testing.expectEqual(@as(u16, 122), step.can_rx_frames);
+    try std.testing.expectEqual(@as(u16, 5), step.camera_frames);
+    try std.testing.expectEqual(@as(u8, 4), step.gps_satellites);
     try std.testing.expectEqualStrings("camera-drop", step.note);
+}
+
+test "derived planner output applies sensor guardrails" {
+    const step = builtin_steps[3];
+    const plan = derivePlannerOutput(step, assessStep(step));
+
+    try std.testing.expect(plan.target_speed_mps < step.target_speed_mps);
+    try std.testing.expect(plan.target_curvature < step.target_curvature);
 }

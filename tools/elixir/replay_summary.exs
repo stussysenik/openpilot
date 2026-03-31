@@ -17,7 +17,7 @@ defmodule OpenpilotZig.ReplaySummary do
   end
 
   defp verify_header!(
-         "tick_ms|risk|speed_mps|target_speed_mps|accel_mps2|brake_percent|steering_torque|jerk_mps3|override|ready_services|degraded_services|failed_services|note"
+         "tick_ms|risk|speed_mps|target_speed_mps|effective_target_speed_mps|accel_mps2|brake_percent|steering_torque|jerk_mps3|override|guardrail|can_state|camera_state|gps_state|ready_services|degraded_services|failed_services|note"
        ),
        do: :ok
 
@@ -30,6 +30,7 @@ defmodule OpenpilotZig.ReplaySummary do
       caution_ticks: 0,
       intervention_ticks: 0,
       override_ticks: 0,
+      guardrail_ticks: 0,
       max_brake: 0.0,
       max_abs_jerk: 0.0,
       peak_failed_services: 0,
@@ -43,21 +44,27 @@ defmodule OpenpilotZig.ReplaySummary do
       risk,
       _speed_mps,
       _target_speed_mps,
+      _effective_target_speed_mps,
       _accel_mps2,
       brake_percent,
       _steering_torque,
       jerk_mps3,
       override,
+      guardrail,
+      _can_state,
+      _camera_state,
+      _gps_state,
       _ready_services,
       _degraded_services,
       failed_services,
       note
-    ] = String.split(row, "|", parts: 13)
+    ] = String.split(row, "|", parts: 18)
 
     summary
     |> Map.update!(:ticks, &(&1 + 1))
     |> increment_risk(risk)
     |> increment_if(override == "true", :override_ticks)
+    |> increment_if(guardrail == "true", :guardrail_ticks)
     |> Map.update!(:max_brake, &max(&1, String.to_float(brake_percent)))
     |> Map.update!(:max_abs_jerk, &max(&1, abs(String.to_float(jerk_mps3))))
     |> Map.put(:peak_failed_services, max(summary.peak_failed_services, String.to_integer(failed_services)))
@@ -83,6 +90,7 @@ defmodule OpenpilotZig.ReplaySummary do
     IO.puts("caution_ticks=#{summary.caution_ticks}")
     IO.puts("intervention_ticks=#{summary.intervention_ticks}")
     IO.puts("override_ticks=#{summary.override_ticks}")
+    IO.puts("guardrail_ticks=#{summary.guardrail_ticks}")
     IO.puts("max_brake_percent=#{Float.round(summary.max_brake, 2)}")
     IO.puts("max_abs_jerk_mps3=#{Float.round(summary.max_abs_jerk, 2)}")
     IO.puts("peak_failed_services=#{summary.peak_failed_services}")

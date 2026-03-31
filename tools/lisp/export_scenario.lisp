@@ -13,14 +13,17 @@
           value))))
 
 (defun emit-row (step)
-  (format t "~d,~,2f,~,2f,~,4f,~a,~a,~a,~a,~a~%"
+  (format t "~d,~,2f,~,2f,~,4f,~d,~d,~d,~d,~d,~,2f,~a,~a~%"
           (required-value step :tick-ms)
           (coerce (required-value step :speed-mps) 'single-float)
           (coerce (required-value step :target-speed-mps) 'single-float)
           (coerce (required-value step :target-curvature) 'single-float)
-          (bool-string (required-value step :can-ok))
-          (bool-string (required-value step :camera-ok))
-          (bool-string (required-value step :gps-ok))
+          (required-value step :can-rx-frames)
+          (required-value step :can-tx-frames)
+          (required-value step :camera-frames)
+          (required-value step :camera-latency-ms)
+          (required-value step :gps-satellites)
+          (coerce (required-value step :gps-horizontal-error-m) 'single-float)
           (bool-string (required-value step :driver-override))
           (required-value step :note)))
 
@@ -31,7 +34,7 @@
     (load scenario-path)
     (unless (boundp '*scenario*)
       (error "Scenario file ~a did not define *scenario*" scenario-path))
-    (format t "tick_ms,speed_mps,target_speed_mps,target_curvature,can_ok,camera_ok,gps_ok,driver_override,note~%")
+    (format t "tick_ms,speed_mps,target_speed_mps,target_curvature,can_rx_frames,can_tx_frames,camera_frames,camera_latency_ms,gps_satellites,gps_horizontal_error_m,driver_override,note~%")
     (dolist (step *scenario*)
       (emit-row step))))
 
