@@ -229,6 +229,7 @@ ticks=8
 - `milestone/virtual-payload-playback`
 - `milestone/cereal-playback-schemas`
 - `milestone/runtime-message-bus`
+- `milestone/simulator-dashboard`
 
 ### All Tags
 
@@ -243,3 +244,4 @@ ticks=8
 - `milestone/virtual-payload-playback`
 - `milestone/cereal-playback-schemas`
 - `milestone/runtime-message-bus`
+- `milestone/simulator-dashboard`

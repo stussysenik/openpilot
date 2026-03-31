@@ -72,7 +72,8 @@
       "milestone/virtual-sensor-streams",
       "milestone/virtual-payload-playback",
       "milestone/cereal-playback-schemas",
-      "milestone/runtime-message-bus"
+      "milestone/runtime-message-bus",
+      "milestone/simulator-dashboard"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -86,7 +87,8 @@
       "milestone/virtual-sensor-streams",
       "milestone/virtual-payload-playback",
       "milestone/cereal-playback-schemas",
-      "milestone/runtime-message-bus"
+      "milestone/runtime-message-bus",
+      "milestone/simulator-dashboard"
     ]
   },
   "runtime": {
