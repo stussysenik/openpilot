@@ -13,6 +13,7 @@ pub const cereal = struct {
 
 pub const selfdrive = struct {
     pub const controller = @import("selfdrive/controller.zig");
+    pub const replay = @import("selfdrive/replay.zig");
 };
 
 pub const system = struct {

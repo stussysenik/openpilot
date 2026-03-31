@@ -17,7 +17,7 @@
 
 - port replay-safe control logic
 - keep interfaces simulator-friendly
-- define validation fixtures around braking, steering, and override cases
+- define validation fixtures around braking, steering, override, and intervention cases
 
 ## Phase 4: Hardware
 

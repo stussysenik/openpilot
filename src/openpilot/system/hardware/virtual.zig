@@ -29,6 +29,17 @@ pub const Scenario = struct {
     }
 };
 
+pub const SimulationState = struct {
+    supervisor: manager.Supervisor,
+    bus: event_bus.RuntimeBus,
+};
+
+pub const StepResult = struct {
+    step: VirtualStep,
+    command: controller.ActuatorCommand,
+    snapshot: manager.RuntimeSnapshot,
+};
+
 const builtin_name = "virtual-commute";
 
 pub const builtin_steps = [_]VirtualStep{
@@ -169,59 +180,49 @@ pub fn renderSimulation(writer: anytype, allocator: std.mem.Allocator, path: ?[]
     var scenario = try loadScenario(allocator, path);
     defer scenario.deinit(allocator);
 
-    var runtime_bus = event_bus.RuntimeBus.init();
-    var supervisor = try manager.bootSupervisor(&runtime_bus, "virtual startup");
+    var state = try initSimulationState();
 
     try writer.print("Virtual hardware simulation\n", .{});
     try writer.print("Scenario: {s}\n", .{scenario.name});
 
     for (scenario.steps, 0..) |step, index| {
-        const tick_ns = @as(i128, @intCast(step.tick_ms)) * 1_000_000;
-        try applyHardwareState(&supervisor, &runtime_bus, step, tick_ns);
-
-        const command = controller.computeCommand(.{
-            .target_speed_mps = step.target_speed_mps,
-            .target_curvature = step.target_curvature,
-            .driver_override = step.driver_override,
-        }, step.speed_mps);
-
-        const snapshot = supervisor.snapshot(runtime_bus.len());
+        const result = try simulateStep(&state, step);
         try writer.print(
             "{d}. {d} ms speed {d:.2} -> {d:.2} accel {d:.2} brake {d:.2} steer {d:.2}\n",
             .{
                 index + 1,
-                step.tick_ms,
-                step.speed_mps,
-                step.target_speed_mps,
-                command.accel_mps2,
-                command.brake_percent,
-                command.steering_torque,
+                result.step.tick_ms,
+                result.step.speed_mps,
+                result.step.target_speed_mps,
+                result.command.accel_mps2,
+                result.command.brake_percent,
+                result.command.steering_torque,
             },
         );
         try writer.print(
             "   sensors can={s} camera={s} gps={s} override={s} note={s}\n",
             .{
-                boolLabel(step.can_ok),
-                boolLabel(step.camera_ok),
-                boolLabel(step.gps_ok),
-                boolLabel(step.driver_override),
-                step.note,
+                boolLabel(result.step.can_ok),
+                boolLabel(result.step.camera_ok),
+                boolLabel(result.step.gps_ok),
+                boolLabel(result.step.driver_override),
+                result.step.note,
             },
         );
         try writer.print(
             "   runtime ready={d} degraded={d} failed={d} events={d}\n",
             .{
-                snapshot.ready_services,
-                snapshot.degraded_services,
-                snapshot.failed_services,
-                snapshot.published_events,
+                result.snapshot.ready_services,
+                result.snapshot.degraded_services,
+                result.snapshot.failed_services,
+                result.snapshot.published_events,
             },
         );
     }
 
-    const final = supervisor.snapshot(runtime_bus.len());
+    const final = state.supervisor.snapshot(state.bus.len());
     try writer.print("\nFinal runtime health\n", .{});
-    try supervisor.renderHealth(writer);
+    try state.supervisor.renderHealth(writer);
     try writer.print("\nFinal snapshot: ready {d}, degraded {d}, failed {d}, restarts {d}, events {d}\n", .{
         final.ready_services,
         final.degraded_services,
@@ -235,8 +236,7 @@ pub fn renderTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const
     var scenario = try loadScenario(allocator, path);
     defer scenario.deinit(allocator);
 
-    var runtime_bus = event_bus.RuntimeBus.init();
-    var supervisor = try manager.bootSupervisor(&runtime_bus, "virtual startup");
+    var state = try initSimulationState();
 
     try writer.print(
         "tick_ms|speed_mps|target_speed_mps|accel_mps2|brake_percent|steering_torque|can_ok|camera_ok|gps_ok|driver_override|ready_services|degraded_services|failed_services|note\n",
@@ -244,36 +244,54 @@ pub fn renderTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const
     );
 
     for (scenario.steps) |step| {
-        const tick_ns = @as(i128, @intCast(step.tick_ms)) * 1_000_000;
-        try applyHardwareState(&supervisor, &runtime_bus, step, tick_ns);
-
-        const command = controller.computeCommand(.{
-            .target_speed_mps = step.target_speed_mps,
-            .target_curvature = step.target_curvature,
-            .driver_override = step.driver_override,
-        }, step.speed_mps);
-        const snapshot = supervisor.snapshot(runtime_bus.len());
+        const result = try simulateStep(&state, step);
 
         try writer.print(
             "{d}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{d:.2}|{s}|{s}|{s}|{s}|{d}|{d}|{d}|{s}\n",
             .{
-                step.tick_ms,
-                step.speed_mps,
-                step.target_speed_mps,
-                command.accel_mps2,
-                command.brake_percent,
-                command.steering_torque,
-                boolLabel(step.can_ok),
-                boolLabel(step.camera_ok),
-                boolLabel(step.gps_ok),
-                boolLabel(step.driver_override),
-                snapshot.ready_services,
-                snapshot.degraded_services,
-                snapshot.failed_services,
-                step.note,
+                result.step.tick_ms,
+                result.step.speed_mps,
+                result.step.target_speed_mps,
+                result.command.accel_mps2,
+                result.command.brake_percent,
+                result.command.steering_torque,
+                boolLabel(result.step.can_ok),
+                boolLabel(result.step.camera_ok),
+                boolLabel(result.step.gps_ok),
+                boolLabel(result.step.driver_override),
+                result.snapshot.ready_services,
+                result.snapshot.degraded_services,
+                result.snapshot.failed_services,
+                result.step.note,
             },
         );
     }
+}
+
+pub fn initSimulationState() !SimulationState {
+    var bus = event_bus.RuntimeBus.init();
+    const supervisor = try manager.bootSupervisor(&bus, "virtual startup");
+    return .{
+        .supervisor = supervisor,
+        .bus = bus,
+    };
+}
+
+pub fn simulateStep(state: *SimulationState, step: VirtualStep) !StepResult {
+    const tick_ns = @as(i128, @intCast(step.tick_ms)) * 1_000_000;
+    try applyHardwareState(&state.supervisor, &state.bus, step, tick_ns);
+
+    const command = controller.computeCommand(.{
+        .target_speed_mps = step.target_speed_mps,
+        .target_curvature = step.target_curvature,
+        .driver_override = step.driver_override,
+    }, step.speed_mps);
+
+    return .{
+        .step = step,
+        .command = command,
+        .snapshot = state.supervisor.snapshot(state.bus.len()),
+    };
 }
 
 fn applyHardwareState(

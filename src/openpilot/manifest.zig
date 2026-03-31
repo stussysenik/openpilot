@@ -84,9 +84,9 @@ pub const subsystems = [_]Subsystem{
         .source_path = "selfdrive/controls",
         .zig_path = "src/openpilot/selfdrive/controller.zig",
         .phase = "vehicle",
-        .status = .scaffolded,
+        .status = .in_progress,
         .priority = 1,
-        .notes = "Simulator-first actuator control path with explicit safety boundaries.",
+        .notes = "Simulator-first actuator control path now includes replay analysis and risk scoring.",
         .depends_on = &.{ "common", "cereal", "system/manager" },
     },
     .{
@@ -161,7 +161,7 @@ pub fn render(writer: anytype) !void {
 test "rewrite summary counts match subsystem inventory" {
     const result = summary();
     try std.testing.expectEqual(@as(usize, subsystems.len), result.total);
-    try std.testing.expectEqual(@as(usize, 2), result.scaffolded);
-    try std.testing.expectEqual(@as(usize, 4), result.in_progress);
+    try std.testing.expectEqual(@as(usize, 1), result.scaffolded);
+    try std.testing.expectEqual(@as(usize, 5), result.in_progress);
     try std.testing.expectEqual(@as(usize, 3), result.planned);
 }

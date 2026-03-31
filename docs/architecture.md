@@ -50,6 +50,13 @@ Vehicle control is introduced behind clear inputs and outputs. The first control
 
 That keeps the first safety boundary auditable before the rewrite touches hardware.
 
+The next layer now exists as well: replay analysis over virtual hardware scenarios. That gives the rewrite a way to score:
+
+- nominal vs caution vs intervention ticks
+- braking spikes and jerk
+- degraded runtime influence on control decisions
+- override and recovery behavior
+
 ### 6. Documentation As Part Of The Runtime
 
 `readme.md`, `progress.md`, and the files in `docs/` are part of the rewrite contract. Every ported subsystem should update both code and status tracking so the migration remains inspectable.

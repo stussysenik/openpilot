@@ -15,7 +15,10 @@
     "sim:export": "sbcl --script tools/lisp/export_scenario.lisp tools/scenarios/virtual_commute.lisp > tools/scenarios/virtual_commute.csv",
     "sim:run": "zig build run -- simulate tools/scenarios/virtual_commute.csv",
     "sim:trace": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv",
-    "sim:telemetry": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/telemetry_summary.exs"
+    "sim:telemetry": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/telemetry_summary.exs",
+    "replay:run": "zig build run -- replay tools/scenarios/virtual_commute.csv",
+    "replay:trace": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv",
+    "replay:summary": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/replay_summary.exs"
   },
   "overrides": {
     "lodash-es": "4.17.21"

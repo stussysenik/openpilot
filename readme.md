@@ -31,6 +31,7 @@ The initial rewrite foundation is in place:
 - the major source domains are mapped into `common`, `cereal`, `system`, and `selfdrive`
 - the runtime now includes explicit service descriptors, health transitions, and a typed event bus
 - virtual hardware can now be simulated locally without a car, using Zig for execution, Common Lisp for scenarios, and Elixir for telemetry summaries
+- the control path now supports replay analysis with risk scoring on top of the virtual hardware loop
 - the CLI can report rewrite inventory, service inventory, runtime health, event stream, and roadmap status
 - semantic-release and conventional commit tooling are configured for `main`
 - progress is tracked in [progress.md](progress.md)
@@ -43,7 +44,7 @@ Current rewrite inventory:
 | `cereal` | `cereal` | `src/openpilot/cereal` | in-progress |
 | `system/manager` | `system/manager` | `src/openpilot/system/manager.zig` | in-progress |
 | `system/hardware` | `system/hardware` | `src/openpilot/system/hardware/virtual.zig` | in-progress |
-| `selfdrive/control` | `selfdrive/controls` | `src/openpilot/selfdrive/controller.zig` | scaffolded |
+| `selfdrive/control` | `selfdrive/controls` | `src/openpilot/selfdrive/controller.zig` | in-progress |
 | `selfdrive/location` | `selfdrive/locationd` | `src/openpilot/selfdrive` | planned |
 | `selfdrive/model` | `selfdrive/modeld` | `src/openpilot/selfdrive` | planned |
 | `selfdrive/monitoring` | `selfdrive/monitoring` | `src/openpilot/selfdrive` | planned |
@@ -78,11 +79,15 @@ zig build run -- health
 zig build run -- events
 zig build run -- simulate
 zig build run -- simulate-trace
+zig build run -- replay
+zig build run -- replay-trace
 zig build run -- roadmap
 npm install
 npm run sim:export
 npm run sim:run
 npm run sim:telemetry
+npm run replay:run
+npm run replay:summary
 npm run release:dry
 ```
 
@@ -112,6 +117,7 @@ Release automation lives in:
 - [docs/roadmap.md](docs/roadmap.md): staged migration plan
 - [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
+- [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
 
 ## Source Reference
 
