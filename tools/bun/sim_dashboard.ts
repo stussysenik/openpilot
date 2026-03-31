@@ -322,6 +322,8 @@ function renderSummary(data: DashboardData): string {
     `simulator_live_source=zigRuntimeStream`,
     `runtime_live_source=runtimeDaemonSupervisor`,
     `runtime_fail_service_default=${defaultRuntimeFailService}`,
+    `runtime_live_payload_surface=true`,
+    `runtime_live_topics=carState,controlsState,deviceState,livePose,modelV2,roadCameraState`,
     `runtime_supervision_surface=true`,
     `live_speed_default=${round(defaultLiveSpeed, 1)}`,
   ];

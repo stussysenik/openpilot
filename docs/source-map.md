@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | `common` | shared utilities, params, timing, helpers | `src/openpilot/common` |
 | `cereal` | message schemas, runtime bus payloads, playback contracts, and service definitions | `src/openpilot/cereal` |
-| `system/manager` | runtime supervision | `src/openpilot/system/manager.zig` |
+| `system/manager` | runtime supervision, daemon SSE streaming, and typed runtime payload publication | `src/openpilot/system/manager.zig` |
 | `system/process` | child process launch hooks and persistent daemon supervision helpers | `src/openpilot/system/process.zig` |
 | `system/hardware` | device abstractions, stream-quality simulator, schema-backed frame playback, and simulator message publication | `src/openpilot/system/hardware/virtual.zig` |
 | `selfdrive/controls` | control logic | `src/openpilot/selfdrive/controller.zig` |

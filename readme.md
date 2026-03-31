@@ -38,7 +38,8 @@ The initial rewrite foundation is in place:
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
 - the runtime now supports persistent supervised daemon stubs with restart and dependency-loss modeling through a dedicated Zig SSE stream
-- Bun now serves a local dashboard that can switch between simulator replay and runtime-daemon live modes for risk state and per-service message inspection
+- the runtime live path now publishes typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads instead of lifecycle hints only
+- Bun now serves a local dashboard that can switch between simulator replay and runtime-daemon live modes for risk state, control metrics, and per-service message inspection
 - the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
@@ -147,7 +148,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 
 - `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
 - the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard capability summaries, validation summaries, recent commits, and milestone tags
-- dashboard metadata now records both simulator and runtime live modes, their stream sources, and the default runtime failure injection target
+- dashboard metadata now records both simulator and runtime live modes, their stream sources, the runtime typed topics, and the default runtime failure injection target
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
 
 ## Documentation

@@ -1,6 +1,7 @@
 const std = @import("std");
 const event_bus = @import("../cereal/bus.zig");
 const message = @import("../cereal/message.zig");
+const schema = @import("../cereal/schema.zig");
 const service = @import("../common/service.zig");
 const process = @import("process.zig");
 
@@ -413,6 +414,7 @@ pub fn renderRuntimeLiveSse(
         const descriptor = service.descriptorFor(entry) orelse return error.UnknownService;
         const mode_override: ?[]const u8 = if (std.mem.eql(u8, injected_service, descriptor.id)) "daemon-fail" else "daemon";
         children[index] = try process.spawnPersistent(allocator, descriptor.launch, mode_override);
+        const telemetry = startupRuntimeTelemetry(index);
 
         var note_buffer: [96]u8 = undefined;
         const child = &children[index].?;
@@ -422,9 +424,7 @@ pub fn renderRuntimeLiveSse(
         });
 
         try supervisor.activate(descriptor.id, timestamp_ns, &runtime_bus, "daemon launched");
-        try supervisor.publishMessage(&runtime_bus, descriptor.id, descriptor.topic, timestamp_ns + 100, .{
-            .hint = note,
-        });
+        try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns + 100, telemetry);
         try renderRuntimeTickSse(
             writer,
             &supervisor,
@@ -433,6 +433,7 @@ pub fn renderRuntimeLiveSse(
             index,
             total_ticks,
             timestamp_ns,
+            telemetry,
             note,
         );
         previous_sequence = @as(u64, @intCast(runtime_bus.totalPublished()));
@@ -440,7 +441,8 @@ pub fn renderRuntimeLiveSse(
         std.Thread.sleep(60 * std.time.ns_per_ms);
     }
 
-    try publishHeartbeatSweep(&supervisor, &runtime_bus, timestamp_ns, "daemon heartbeat sweep");
+    const steady_state = steadyStateRuntimeTelemetry();
+    try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns, steady_state);
     try renderRuntimeTickSse(
         writer,
         &supervisor,
@@ -449,6 +451,7 @@ pub fn renderRuntimeLiveSse(
         startup_plan.len,
         total_ticks,
         timestamp_ns,
+        steady_state,
         "steady-state heartbeat sweep",
     );
     previous_sequence = @as(u64, @intCast(runtime_bus.totalPublished()));
@@ -470,6 +473,8 @@ pub fn renderRuntimeLiveSse(
         });
         try supervisor.fail(injected_service, timestamp_ns, &runtime_bus, "daemon exited with failure");
         try cascadeDependencyLoss(&supervisor, &runtime_bus, timestamp_ns + 100, injected_service);
+        const failure_telemetry = failureRuntimeTelemetry(injected_service);
+        try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns + 200, failure_telemetry);
         try renderRuntimeTickSse(
             writer,
             &supervisor,
@@ -478,6 +483,7 @@ pub fn renderRuntimeLiveSse(
             startup_plan.len + 1,
             total_ticks,
             timestamp_ns,
+            failure_telemetry,
             failure_note,
         );
         previous_sequence = @as(u64, @intCast(runtime_bus.totalPublished()));
@@ -494,7 +500,8 @@ pub fn renderRuntimeLiveSse(
     });
     try supervisor.activate(injected_service, timestamp_ns, &runtime_bus, "daemon restarted");
     try recoverDependencyGraph(&supervisor, &runtime_bus, timestamp_ns + 100);
-    try publishHeartbeatSweep(&supervisor, &runtime_bus, timestamp_ns + 200, "post-restart heartbeat");
+    const recovery_telemetry = recoveryRuntimeTelemetry(injected_service);
+    try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns + 200, recovery_telemetry);
     try renderRuntimeTickSse(
         writer,
         &supervisor,
@@ -503,6 +510,7 @@ pub fn renderRuntimeLiveSse(
         startup_plan.len + 2,
         total_ticks,
         timestamp_ns,
+        recovery_telemetry,
         recovery_note,
     );
 
@@ -524,18 +532,172 @@ fn cleanupPersistentChildren(children: []?process.PersistentChild, allocator: st
     }
 }
 
-fn publishHeartbeatSweep(
+fn publishRuntimeTelemetry(
     supervisor: *Supervisor,
     runtime_bus: *event_bus.RuntimeBus,
     timestamp_ns: i128,
-    label: []const u8,
+    telemetry: RuntimeTelemetry,
 ) !void {
-    for (supervisor.services, 0..) |managed, index| {
-        if (managed.state == .bootstrapping) continue;
-        try supervisor.publishMessage(runtime_bus, managed.descriptor.id, managed.descriptor.topic, timestamp_ns + @as(i128, @intCast(index)), .{
-            .hint = label,
+    const playback = try buildRuntimePlayback(supervisor, telemetry);
+
+    if (serviceVisible(try supervisor.stateOf("manager"))) {
+        try supervisor.publishMessage(runtime_bus, "manager", .device_state, timestamp_ns + 100, .{
+            .device_state = playback.device_state,
         });
     }
+    if (serviceVisible(try supervisor.stateOf("logmessaged"))) {
+        try supervisor.publishMessage(runtime_bus, "logmessaged", .device_state, timestamp_ns + 110, .{
+            .hint = telemetry.log_note,
+        });
+    }
+    if (serviceVisible(try supervisor.stateOf("pandad"))) {
+        try supervisor.publishMessage(runtime_bus, "pandad", .car_state, timestamp_ns + 200, .{
+            .car_state = playback.car_state,
+        });
+    }
+    if (serviceVisible(try supervisor.stateOf("camerad"))) {
+        try supervisor.publishMessage(runtime_bus, "camerad", .road_camera_state, timestamp_ns + 300, .{
+            .road_camera_state = playback.road_camera_state,
+        });
+    }
+    if (serviceVisible(try supervisor.stateOf("locationd"))) {
+        try supervisor.publishMessage(runtime_bus, "locationd", .live_pose, timestamp_ns + 400, .{
+            .live_pose = playback.live_pose,
+        });
+    }
+    if (serviceVisible(try supervisor.stateOf("modeld"))) {
+        try supervisor.publishMessage(runtime_bus, "modeld", .model_v2, timestamp_ns + 500, .{
+            .model_v2 = playback.model_v2,
+        });
+    }
+    if (serviceVisible(try supervisor.stateOf("monitoringd"))) {
+        try supervisor.publishMessage(runtime_bus, "monitoringd", .monitoring_state, timestamp_ns + 510, .{
+            .hint = telemetry.monitoring_note,
+        });
+    }
+    if (serviceVisible(try supervisor.stateOf("selfdrived"))) {
+        try supervisor.publishMessage(runtime_bus, "selfdrived", .controls_state, timestamp_ns + 600, .{
+            .controls_state = playback.controls_state,
+        });
+    }
+}
+
+fn buildRuntimePlayback(
+    supervisor: *Supervisor,
+    telemetry: RuntimeTelemetry,
+) !schema.PlaybackSnapshot {
+    const can_service_state = try supervisor.stateOf("pandad");
+    const camera_service_state = try supervisor.stateOf("camerad");
+    const gps_service_state = try supervisor.stateOf("locationd");
+
+    const can_state = toSchemaSensorState(can_service_state);
+    const camera_state = toSchemaSensorState(camera_service_state);
+    const gps_state = toSchemaSensorState(gps_service_state);
+
+    var camera_frames = telemetry.camera_frames;
+    if (camera_state == .failed) {
+        camera_frames = 0;
+    } else if (camera_state == .degraded) {
+        camera_frames = @min(camera_frames, @as(u16, 6));
+    }
+
+    var camera_latency_ms = telemetry.camera_latency_ms;
+    if (camera_state == .failed) {
+        camera_latency_ms = @max(camera_latency_ms, @as(u16, 260));
+    } else if (camera_state == .degraded) {
+        camera_latency_ms = @max(camera_latency_ms, @as(u16, 140));
+    }
+
+    var gps_satellites = telemetry.gps_satellites;
+    var gps_error_m = telemetry.gps_horizontal_error_m;
+    if (gps_state == .failed) {
+        gps_satellites = @min(gps_satellites, @as(u8, 2));
+        gps_error_m = @max(gps_error_m, @as(f32, 12.5));
+    } else if (gps_state == .degraded) {
+        gps_satellites = @min(gps_satellites, @as(u8, 5));
+        gps_error_m = @max(gps_error_m, @as(f32, 5.5));
+    }
+
+    var can_rx_frames = telemetry.can_rx_frames;
+    var can_tx_frames = telemetry.can_tx_frames;
+    if (can_state == .failed) {
+        can_rx_frames = 0;
+        can_tx_frames = 0;
+    } else if (can_state == .degraded) {
+        can_rx_frames = @min(can_rx_frames, @as(u16, 68));
+        can_tx_frames = @min(can_tx_frames, @as(u16, 18));
+    }
+
+    var camera_width = telemetry.camera_width;
+    var camera_height = telemetry.camera_height;
+    var lane_confidence = telemetry.lane_confidence;
+    var exposure_ratio = telemetry.exposure_ratio;
+    if (camera_state == .failed) {
+        camera_width = 640;
+        camera_height = 360;
+        lane_confidence = 0;
+        exposure_ratio = @max(exposure_ratio, @as(f32, 2.0));
+    } else if (camera_state == .degraded) {
+        camera_width = @min(camera_width, @as(u16, 1280));
+        camera_height = @min(camera_height, @as(u16, 720));
+        lane_confidence = @min(lane_confidence, @as(f32, 0.46));
+        exposure_ratio = @max(exposure_ratio, @as(f32, 1.5));
+    }
+
+    if (gps_state == .degraded) lane_confidence = @max(@as(f32, 0), lane_confidence - 0.08);
+    if (telemetry.driver_override) lane_confidence = @max(@as(f32, 0), lane_confidence - 0.05);
+
+    return .{
+        .car_state = .{
+            .speed_mps = telemetry.speed_mps,
+            .requested_speed_mps = telemetry.requested_speed_mps,
+            .can_rx_frames = can_rx_frames,
+            .can_tx_frames = can_tx_frames,
+            .can_state = can_state,
+            .gps_satellites = gps_satellites,
+            .driver_override = telemetry.driver_override,
+        },
+        .controls_state = .{
+            .target_speed_mps = telemetry.effective_speed_mps,
+            .accel_mps2 = telemetry.accel_mps2,
+            .brake_percent = telemetry.brake_percent,
+            .steering_torque = telemetry.steering_torque,
+            .driver_override = telemetry.driver_override,
+            .guardrail_active = telemetry.guardrail,
+        },
+        .device_state = .{
+            .can_state = can_state,
+            .camera_state = camera_state,
+            .gps_state = gps_state,
+            .camera_frames = camera_frames,
+            .camera_latency_ms = camera_latency_ms,
+            .gps_satellites = gps_satellites,
+            .gps_horizontal_error_m = gps_error_m,
+        },
+        .live_pose = .{
+            .gps_satellites = gps_satellites,
+            .gps_horizontal_error_m = gps_error_m,
+            .gps_state = gps_state,
+        },
+        .model_v2 = .{
+            .requested_curvature = telemetry.requested_curvature,
+            .target_curvature = telemetry.effective_curvature,
+            .lane_confidence = lane_confidence,
+            .lead_distance_m = telemetry.lead_distance_m,
+            .scene_tag = telemetry.scene_tag,
+            .camera_state = camera_state,
+        },
+        .road_camera_state = .{
+            .frame_id = telemetry.tick_ms * 10,
+            .scene_tag = telemetry.scene_tag,
+            .width = camera_width,
+            .height = camera_height,
+            .lane_confidence = lane_confidence,
+            .lead_distance_m = telemetry.lead_distance_m,
+            .exposure_ratio = exposure_ratio,
+            .camera_state = camera_state,
+        },
+    };
 }
 
 fn cascadeDependencyLoss(
@@ -606,6 +768,180 @@ fn indexOfStartupService(id: []const u8) ?usize {
     return null;
 }
 
+fn startupRuntimeTelemetry(index: usize) RuntimeTelemetry {
+    const progress = @as(f32, @floatFromInt(index + 1)) / @as(f32, @floatFromInt(startup_plan.len));
+    const requested_speed_mps: f32 = if (index < 2) 0 else 2.5 + (progress * 8.5);
+    const effective_speed_mps: f32 = if (requested_speed_mps == 0)
+        0
+    else if (index < 5)
+        @max(@as(f32, 0), requested_speed_mps - 1.25)
+    else
+        requested_speed_mps - 0.35;
+
+    return .{
+        .tick_ms = @as(u32, @intCast(index + 1)),
+        .scene_tag = switch (index) {
+            0 => "runtime-bootstrap",
+            1 => "runtime-observability",
+            2 => "runtime-can-online",
+            3 => "runtime-camera-online",
+            4 => "runtime-gps-lock",
+            5 => "runtime-perception-online",
+            6 => "runtime-monitoring-online",
+            7 => "runtime-control-online",
+            else => "runtime-startup",
+        },
+        .log_note = "runtime telemetry emitted",
+        .monitoring_note = if (index < 6) "driver monitoring bootstrapping" else "driver monitoring nominal",
+        .speed_mps = if (index < 2) 0 else 1.8 + (progress * 7.6),
+        .requested_speed_mps = requested_speed_mps,
+        .effective_speed_mps = effective_speed_mps,
+        .accel_mps2 = if (requested_speed_mps == 0) 0 else @min(@as(f32, 2.0), requested_speed_mps / 5.0),
+        .brake_percent = 0,
+        .steering_torque = if (index < 4) 0 else 0.04 * @as(f32, @floatFromInt(index - 3)),
+        .requested_curvature = if (index < 4) 0 else 0.01 * @as(f32, @floatFromInt(index - 3)),
+        .effective_curvature = if (index < 5) 0 else 0.008 * @as(f32, @floatFromInt(index - 4)),
+        .can_rx_frames = 124 - (@as(u16, @intCast(index)) * 2),
+        .can_tx_frames = 40 - @as(u16, @intCast(index / 2)),
+        .camera_frames = 12,
+        .camera_latency_ms = 24 + (@as(u16, @intCast(index)) * 3),
+        .gps_satellites = 8 + @as(u8, @intCast(index / 2)),
+        .gps_horizontal_error_m = @max(@as(f32, 0.6), 1.2 - (progress * 0.5)),
+        .lane_confidence = @min(@as(f32, 0.94), 0.72 + (progress * 0.2)),
+        .lead_distance_m = 18.0 + (progress * 16.0),
+        .camera_width = 1920,
+        .camera_height = 1080,
+        .exposure_ratio = 1.04 + (progress * 0.14),
+        .driver_override = false,
+        .guardrail = false,
+    };
+}
+
+fn steadyStateRuntimeTelemetry() RuntimeTelemetry {
+    return .{
+        .tick_ms = @as(u32, startup_plan.len + 1),
+        .scene_tag = "runtime-heartbeat",
+        .log_note = "steady-state heartbeat",
+        .monitoring_note = "driver monitoring nominal",
+        .speed_mps = 11.4,
+        .requested_speed_mps = 12.0,
+        .effective_speed_mps = 11.9,
+        .accel_mps2 = 0.35,
+        .brake_percent = 0,
+        .steering_torque = 0.12,
+        .requested_curvature = 0.02,
+        .effective_curvature = 0.018,
+        .can_rx_frames = 130,
+        .can_tx_frames = 44,
+        .camera_frames = 14,
+        .camera_latency_ms = 21,
+        .gps_satellites = 11,
+        .gps_horizontal_error_m = 0.5,
+        .lane_confidence = 0.93,
+        .lead_distance_m = 38.5,
+        .camera_width = 1920,
+        .camera_height = 1080,
+        .exposure_ratio = 1.08,
+        .driver_override = false,
+        .guardrail = false,
+    };
+}
+
+fn failureRuntimeTelemetry(failed_service: []const u8) RuntimeTelemetry {
+    if (std.mem.eql(u8, failed_service, "pandad")) {
+        return .{
+            .tick_ms = @as(u32, startup_plan.len + 2),
+            .scene_tag = "runtime-can-fault",
+            .log_note = "critical dependency loss recorded",
+            .monitoring_note = "driver monitoring nominal",
+            .speed_mps = 8.4,
+            .requested_speed_mps = 9.2,
+            .effective_speed_mps = 0,
+            .accel_mps2 = -3.8,
+            .brake_percent = 100,
+            .steering_torque = 0,
+            .requested_curvature = 0.01,
+            .effective_curvature = 0,
+            .can_rx_frames = 0,
+            .can_tx_frames = 0,
+            .camera_frames = 11,
+            .camera_latency_ms = 32,
+            .gps_satellites = 5,
+            .gps_horizontal_error_m = 5.8,
+            .lane_confidence = 0.81,
+            .lead_distance_m = 22.0,
+            .camera_width = 1920,
+            .camera_height = 1080,
+            .exposure_ratio = 1.12,
+            .driver_override = false,
+            .guardrail = true,
+        };
+    }
+
+    const camera_failed = std.mem.eql(u8, failed_service, "camerad") or std.mem.eql(u8, failed_service, "modeld");
+    const gps_failed = std.mem.eql(u8, failed_service, "locationd");
+    return .{
+        .tick_ms = @as(u32, startup_plan.len + 2),
+        .scene_tag = "runtime-daemon-failure",
+        .log_note = "daemon failure recorded",
+        .monitoring_note = if (camera_failed) "driver monitoring degraded" else "driver monitoring nominal",
+        .speed_mps = 9.1,
+        .requested_speed_mps = 10.0,
+        .effective_speed_mps = if (camera_failed or gps_failed) 7.8 else 8.8,
+        .accel_mps2 = if (camera_failed or gps_failed) -0.4 else 0.1,
+        .brake_percent = if (camera_failed or gps_failed) 18 else 6,
+        .steering_torque = if (camera_failed) 0.06 else 0.1,
+        .requested_curvature = 0.018,
+        .effective_curvature = if (camera_failed) 0.006 else 0.012,
+        .can_rx_frames = 122,
+        .can_tx_frames = 38,
+        .camera_frames = if (camera_failed) 0 else 11,
+        .camera_latency_ms = if (camera_failed) 260 else 34,
+        .gps_satellites = if (gps_failed) 2 else 7,
+        .gps_horizontal_error_m = if (gps_failed) 13.4 else 2.2,
+        .lane_confidence = if (camera_failed) 0.18 else 0.68,
+        .lead_distance_m = 25.0,
+        .camera_width = if (camera_failed) 640 else 1920,
+        .camera_height = if (camera_failed) 360 else 1080,
+        .exposure_ratio = if (camera_failed) 2.0 else 1.18,
+        .driver_override = false,
+        .guardrail = camera_failed or gps_failed,
+    };
+}
+
+fn recoveryRuntimeTelemetry(failed_service: []const u8) RuntimeTelemetry {
+    return .{
+        .tick_ms = @as(u32, startup_plan.len + 3),
+        .scene_tag = if (std.mem.eql(u8, failed_service, "pandad"))
+            "runtime-can-recovery"
+        else
+            "runtime-daemon-recovery",
+        .log_note = "restart telemetry published",
+        .monitoring_note = "driver monitoring nominal",
+        .speed_mps = 7.0,
+        .requested_speed_mps = 8.6,
+        .effective_speed_mps = 8.4,
+        .accel_mps2 = 1.15,
+        .brake_percent = 0,
+        .steering_torque = 0.14,
+        .requested_curvature = 0.014,
+        .effective_curvature = 0.014,
+        .can_rx_frames = 128,
+        .can_tx_frames = 42,
+        .camera_frames = 13,
+        .camera_latency_ms = 23,
+        .gps_satellites = 10,
+        .gps_horizontal_error_m = 0.7,
+        .lane_confidence = 0.87,
+        .lead_distance_m = 28.4,
+        .camera_width = 1920,
+        .camera_height = 1080,
+        .exposure_ratio = 1.07,
+        .driver_override = false,
+        .guardrail = false,
+    };
+}
+
 fn renderRuntimeTickSse(
     writer: anytype,
     supervisor: *Supervisor,
@@ -614,6 +950,7 @@ fn renderRuntimeTickSse(
     tick_index: usize,
     total_ticks: usize,
     tick_ns: i128,
+    telemetry: RuntimeTelemetry,
     note: []const u8,
 ) !void {
     var payload_buffers: [service.services.len][256]u8 = undefined;
@@ -650,6 +987,10 @@ fn renderRuntimeTickSse(
     sortServiceFrames(frames[0..frame_count]);
 
     const runtime_snapshot = supervisor.snapshot(runtime_bus.totalPublished());
+    const pandad_visible = serviceVisible(try supervisor.stateOf("pandad"));
+    const camerad_visible = serviceVisible(try supervisor.stateOf("camerad"));
+    const modeld_visible = serviceVisible(try supervisor.stateOf("modeld"));
+    const selfdrived_visible = serviceVisible(try supervisor.stateOf("selfdrived"));
     const tick = RuntimeDashboardTick{
         .tickMs = @as(u32, @intCast(@divTrunc(tick_ns, 1_000_000))),
         .note = note,
@@ -657,17 +998,17 @@ fn renderRuntimeTickSse(
         .canState = sensorStateLabel(try supervisor.stateOf("pandad")),
         .cameraState = sensorStateLabel(try supervisor.stateOf("camerad")),
         .gpsState = sensorStateLabel(try supervisor.stateOf("locationd")),
-        .guardrail = false,
-        .override = false,
-        .requestedSpeedMps = 0,
-        .effectiveSpeedMps = 0,
-        .accelMps2 = 0,
-        .brakePercent = 0,
-        .steeringTorque = 0,
-        .laneConfidence = 0,
-        .leadDistanceM = 0,
-        .cameraWidth = 0,
-        .cameraHeight = 0,
+        .guardrail = if (selfdrived_visible) telemetry.guardrail else false,
+        .override = if (selfdrived_visible) telemetry.driver_override else false,
+        .requestedSpeedMps = if (pandad_visible) telemetry.requested_speed_mps else 0,
+        .effectiveSpeedMps = if (selfdrived_visible) telemetry.effective_speed_mps else 0,
+        .accelMps2 = if (selfdrived_visible) telemetry.accel_mps2 else 0,
+        .brakePercent = if (selfdrived_visible) telemetry.brake_percent else 0,
+        .steeringTorque = if (selfdrived_visible) telemetry.steering_torque else 0,
+        .laneConfidence = if (modeld_visible and camerad_visible) telemetry.lane_confidence else 0,
+        .leadDistanceM = if (modeld_visible) telemetry.lead_distance_m else 0,
+        .cameraWidth = if (camerad_visible) telemetry.camera_width else 0,
+        .cameraHeight = if (camerad_visible) telemetry.camera_height else 0,
         .busFrameCount = tick_frame_count,
         .publishedFrames = runtime_snapshot.published_events,
         .readyServices = runtime_snapshot.ready_services,
@@ -695,6 +1036,19 @@ fn runtimeRiskLabel(runtime_snapshot: RuntimeSnapshot) []const u8 {
     if (runtime_snapshot.failed_services > 0) return "intervention";
     if (runtime_snapshot.degraded_services > 0) return "caution";
     return "nominal";
+}
+
+fn toSchemaSensorState(state: message.ServiceState) schema.SensorState {
+    return switch (state) {
+        .bootstrapping => .degraded,
+        .ready => .nominal,
+        .degraded => .degraded,
+        .failed => .failed,
+    };
+}
+
+fn serviceVisible(state: message.ServiceState) bool {
+    return state != .bootstrapping;
 }
 
 fn sensorStateLabel(state: message.ServiceState) []const u8 {
@@ -767,6 +1121,34 @@ const RuntimeDashboardTick = struct {
     serviceFrames: []const ServiceFrameView,
 };
 
+const RuntimeTelemetry = struct {
+    tick_ms: u32,
+    scene_tag: []const u8,
+    log_note: []const u8,
+    monitoring_note: []const u8,
+    speed_mps: f32,
+    requested_speed_mps: f32,
+    effective_speed_mps: f32,
+    accel_mps2: f32,
+    brake_percent: f32,
+    steering_torque: f32,
+    requested_curvature: f32,
+    effective_curvature: f32,
+    can_rx_frames: u16,
+    can_tx_frames: u16,
+    camera_frames: u16,
+    camera_latency_ms: u16,
+    gps_satellites: u8,
+    gps_horizontal_error_m: f32,
+    lane_confidence: f32,
+    lead_distance_m: f32,
+    camera_width: u16,
+    camera_height: u16,
+    exposure_ratio: f32,
+    driver_override: bool,
+    guardrail: bool,
+};
+
 test "startup plan ends with selfdrived" {
     try std.testing.expectEqualStrings("selfdrived", startup_plan[startup_plan.len - 1]);
 }
@@ -818,7 +1200,11 @@ test "runtime daemon live stream emits reset tick and completion events" {
 
     try std.testing.expect(std.mem.indexOf(u8, rendered, "event: reset") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"source\":\"runtimeDaemonSupervisor\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"payloadKind\":\"carState\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"payloadKind\":\"controlsState\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"payloadKind\":\"modelV2\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"pandad daemon exited exited:17\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"pandad daemon restarted pid=") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"guardrail\":true") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "event: complete") != null);
 }
