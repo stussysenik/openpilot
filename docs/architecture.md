@@ -41,7 +41,7 @@ The same supervision layer now also drives a persistent-daemon live path:
 - child processes can stay resident instead of exiting immediately after a demo launch
 - injected failures now exercise restart handling and dependency-loss propagation
 - the dashboard can watch runtime health move through ready, degraded, failed, and recovered states without relying on the simulator path
-- runtime ticks now publish typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads so the operator view sees real domain frames instead of lifecycle hints only
+- runtime ticks now merge structured worker telemetry from supervised daemons before publishing typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads, so the operator view sees domain frames instead of lifecycle hints only
 
 ### 4. Virtual Hardware Before Real Hardware
 

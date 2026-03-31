@@ -8,7 +8,7 @@
 
 ## Phase 2: Runtime
 
-- replace the Zig-side runtime telemetry synthesis with worker-driven source-shaped payload publication
+- replace the current deterministic worker stub telemetry with longer-lived service workers and source-compatible transport boundaries
 - persist service health states and restart policy decisions across supervised daemon restarts
 - bridge the current typed message bus and playback schemas to source-compatible messaging boundaries
 - bridge the persistent runtime SSE operator surface into runtime transport boundaries beyond local hints

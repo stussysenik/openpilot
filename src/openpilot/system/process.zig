@@ -40,7 +40,18 @@ pub const PersistentChild = struct {
         };
     }
 
+    pub fn readStdoutLine(
+        self: *PersistentChild,
+        allocator: std.mem.Allocator,
+        max_bytes: usize,
+    ) !?[]u8 {
+        const stdout = self.child.stdout orelse return null;
+        return try stdout.deprecatedReader().readUntilDelimiterOrEofAlloc(allocator, '\n', max_bytes);
+    }
+
     pub fn deinit(self: *PersistentChild, allocator: std.mem.Allocator) void {
+        if (self.child.stdout) |stdout| stdout.close();
+        if (self.child.stderr) |stderr| stderr.close();
         if (self.owned_argv) |argv| allocator.free(argv);
         self.* = undefined;
     }
@@ -87,7 +98,7 @@ pub fn spawnPersistent(
 
     var child = std.process.Child.init(if (argv) |owned_argv| owned_argv else launch.argv, allocator);
     child.stdin_behavior = .Ignore;
-    child.stdout_behavior = .Ignore;
+    child.stdout_behavior = .Pipe;
     child.stderr_behavior = .Ignore;
     child.cwd = launch.cwd;
     try child.spawn();

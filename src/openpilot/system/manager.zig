@@ -414,7 +414,7 @@ pub fn renderRuntimeLiveSse(
         const descriptor = service.descriptorFor(entry) orelse return error.UnknownService;
         const mode_override: ?[]const u8 = if (std.mem.eql(u8, injected_service, descriptor.id)) "daemon-fail" else "daemon";
         children[index] = try process.spawnPersistent(allocator, descriptor.launch, mode_override);
-        const telemetry = startupRuntimeTelemetry(index);
+        var telemetry = startupRuntimeTelemetry(index);
 
         var note_buffer: [96]u8 = undefined;
         const child = &children[index].?;
@@ -422,6 +422,8 @@ pub fn renderRuntimeLiveSse(
             descriptor.id,
             child.pid(),
         });
+
+        mergeWorkerTelemetry(allocator, child, descriptor.id, &telemetry);
 
         try supervisor.activate(descriptor.id, timestamp_ns, &runtime_bus, "daemon launched");
         try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns + 100, telemetry);
@@ -441,7 +443,8 @@ pub fn renderRuntimeLiveSse(
         std.Thread.sleep(60 * std.time.ns_per_ms);
     }
 
-    const steady_state = steadyStateRuntimeTelemetry();
+    var steady_state = steadyStateRuntimeTelemetry();
+    try mergeActiveWorkerTelemetry(allocator, &children, &steady_state);
     try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns, steady_state);
     try renderRuntimeTickSse(
         writer,
@@ -473,7 +476,8 @@ pub fn renderRuntimeLiveSse(
         });
         try supervisor.fail(injected_service, timestamp_ns, &runtime_bus, "daemon exited with failure");
         try cascadeDependencyLoss(&supervisor, &runtime_bus, timestamp_ns + 100, injected_service);
-        const failure_telemetry = failureRuntimeTelemetry(injected_service);
+        var failure_telemetry = failureRuntimeTelemetry(injected_service);
+        try mergeActiveWorkerTelemetry(allocator, &children, &failure_telemetry);
         try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns + 200, failure_telemetry);
         try renderRuntimeTickSse(
             writer,
@@ -500,7 +504,11 @@ pub fn renderRuntimeLiveSse(
     });
     try supervisor.activate(injected_service, timestamp_ns, &runtime_bus, "daemon restarted");
     try recoverDependencyGraph(&supervisor, &runtime_bus, timestamp_ns + 100);
-    const recovery_telemetry = recoveryRuntimeTelemetry(injected_service);
+    var recovery_telemetry = recoveryRuntimeTelemetry(injected_service);
+    if (children[failing_index]) |*child| {
+        mergeWorkerTelemetry(allocator, child, injected_service, &recovery_telemetry);
+    }
+    try mergeActiveWorkerTelemetry(allocator, &children, &recovery_telemetry);
     try publishRuntimeTelemetry(&supervisor, &runtime_bus, timestamp_ns + 200, recovery_telemetry);
     try renderRuntimeTickSse(
         writer,
@@ -530,6 +538,64 @@ fn cleanupPersistentChildren(children: []?process.PersistentChild, allocator: st
             maybe_child.* = null;
         }
     }
+}
+
+fn mergeActiveWorkerTelemetry(
+    allocator: std.mem.Allocator,
+    children: []?process.PersistentChild,
+    telemetry: *RuntimeTelemetry,
+) !void {
+    for (children, 0..) |*maybe_child, index| {
+        if (maybe_child.*) |*child| {
+            mergeWorkerTelemetry(allocator, child, startup_plan[index], telemetry);
+        }
+    }
+}
+
+fn mergeWorkerTelemetry(
+    allocator: std.mem.Allocator,
+    child: *process.PersistentChild,
+    expected_service: []const u8,
+    telemetry: *RuntimeTelemetry,
+) void {
+    const line = child.readStdoutLine(allocator, 4096) catch return;
+    const owned_line = line orelse return;
+    defer allocator.free(owned_line);
+
+    const parsed = std.json.parseFromSlice(RuntimeWorkerSample, allocator, owned_line, .{
+        .ignore_unknown_fields = true,
+    }) catch return;
+    defer parsed.deinit();
+
+    const sample = parsed.value;
+    if (!std.mem.eql(u8, sample.kind, "telemetry")) return;
+    if (!std.mem.eql(u8, sample.service, expected_service)) return;
+
+    overlayWorkerTelemetry(telemetry, sample);
+}
+
+fn overlayWorkerTelemetry(telemetry: *RuntimeTelemetry, sample: RuntimeWorkerSample) void {
+    if (sample.speed_mps) |value| telemetry.speed_mps = value;
+    if (sample.requested_speed_mps) |value| telemetry.requested_speed_mps = value;
+    if (sample.effective_speed_mps) |value| telemetry.effective_speed_mps = value;
+    if (sample.accel_mps2) |value| telemetry.accel_mps2 = value;
+    if (sample.brake_percent) |value| telemetry.brake_percent = value;
+    if (sample.steering_torque) |value| telemetry.steering_torque = value;
+    if (sample.requested_curvature) |value| telemetry.requested_curvature = value;
+    if (sample.effective_curvature) |value| telemetry.effective_curvature = value;
+    if (sample.can_rx_frames) |value| telemetry.can_rx_frames = value;
+    if (sample.can_tx_frames) |value| telemetry.can_tx_frames = value;
+    if (sample.camera_frames) |value| telemetry.camera_frames = value;
+    if (sample.camera_latency_ms) |value| telemetry.camera_latency_ms = value;
+    if (sample.gps_satellites) |value| telemetry.gps_satellites = value;
+    if (sample.gps_horizontal_error_m) |value| telemetry.gps_horizontal_error_m = value;
+    if (sample.lane_confidence) |value| telemetry.lane_confidence = value;
+    if (sample.lead_distance_m) |value| telemetry.lead_distance_m = value;
+    if (sample.camera_width) |value| telemetry.camera_width = value;
+    if (sample.camera_height) |value| telemetry.camera_height = value;
+    if (sample.exposure_ratio) |value| telemetry.exposure_ratio = value;
+    if (sample.driver_override) |value| telemetry.driver_override = value;
+    if (sample.guardrail) |value| telemetry.guardrail = value;
 }
 
 fn publishRuntimeTelemetry(
@@ -1147,6 +1213,37 @@ const RuntimeTelemetry = struct {
     exposure_ratio: f32,
     driver_override: bool,
     guardrail: bool,
+};
+
+const RuntimeWorkerSample = struct {
+    kind: []const u8,
+    service: []const u8,
+    phase: []const u8,
+    tick: u32,
+    scene_tag: []const u8,
+    log_note: ?[]const u8 = null,
+    monitoring_note: ?[]const u8 = null,
+    speed_mps: ?f32 = null,
+    requested_speed_mps: ?f32 = null,
+    effective_speed_mps: ?f32 = null,
+    accel_mps2: ?f32 = null,
+    brake_percent: ?f32 = null,
+    steering_torque: ?f32 = null,
+    requested_curvature: ?f32 = null,
+    effective_curvature: ?f32 = null,
+    can_rx_frames: ?u16 = null,
+    can_tx_frames: ?u16 = null,
+    camera_frames: ?u16 = null,
+    camera_latency_ms: ?u16 = null,
+    gps_satellites: ?u8 = null,
+    gps_horizontal_error_m: ?f32 = null,
+    lane_confidence: ?f32 = null,
+    lead_distance_m: ?f32 = null,
+    camera_width: ?u16 = null,
+    camera_height: ?u16 = null,
+    exposure_ratio: ?f32 = null,
+    driver_override: ?bool = null,
+    guardrail: ?bool = null,
 };
 
 test "startup plan ends with selfdrived" {

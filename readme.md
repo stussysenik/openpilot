@@ -38,7 +38,7 @@ The initial rewrite foundation is in place:
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
 - the runtime now supports persistent supervised daemon stubs with restart and dependency-loss modeling through a dedicated Zig SSE stream
-- the runtime live path now publishes typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads instead of lifecycle hints only
+- the runtime live path now ingests structured worker telemetry from supervised daemons and publishes typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads instead of lifecycle hints only
 - Bun now serves a local dashboard that can switch between simulator replay and runtime-daemon live modes for risk state, control metrics, and per-service message inspection
 - the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
@@ -149,6 +149,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
 - the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard capability summaries, validation summaries, recent commits, and milestone tags
 - dashboard metadata now records both simulator and runtime live modes, their stream sources, the runtime typed topics, and the default runtime failure injection target
+- the runtime daemon feed is still simulator-grade, but it now comes from worker process output rather than Zig-side placeholder metrics
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
 
 ## Documentation
@@ -162,7 +163,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [docs/roadmap.md](docs/roadmap.md): staged migration plan
 - [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
 - [tools/scenarios/virtual_commute.csv](tools/scenarios/virtual_commute.csv): generated stream-level simulator scenario
-- [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub for runtime launch demos and daemon supervision
+- [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub that now emits structured runtime telemetry for launch demos and daemon supervision
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
 - [tools/elixir/playback_summary.exs](tools/elixir/playback_summary.exs): Elixir playback summarizer for encoded frame traces
 - [tools/elixir/message_bus_summary.exs](tools/elixir/message_bus_summary.exs): Elixir runtime message-bus summarizer for simulator service traffic
