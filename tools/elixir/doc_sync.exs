@@ -14,7 +14,7 @@ defmodule OpenpilotZig.DocSync do
 
   def main do
     repo_root = Path.expand("../..", __DIR__)
-    generated_at = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    generated_on = Date.utc_today() |> Date.to_iso8601()
 
     repo = %{
       branch: cmd!(repo_root, "git", ["branch", "--show-current"]),
@@ -47,7 +47,7 @@ defmodule OpenpilotZig.DocSync do
 
     ledger =
       render_ledger(%{
-        generated_at: generated_at,
+        generated_on: generated_on,
         repo: repo,
         runtime: runtime,
         validation: validation,
@@ -55,7 +55,7 @@ defmodule OpenpilotZig.DocSync do
       })
 
     hyperdata = %{
-      generated_at: generated_at,
+      generated_on: generated_on,
       repository: %{
         branch: repo.branch,
         milestone_tags: repo.milestone_tags,
@@ -151,7 +151,7 @@ defmodule OpenpilotZig.DocSync do
     """
     # Ledger
 
-    Generated at: #{assigns.generated_at}
+    Generated on: #{assigns.generated_on}
 
     ## Table Of Contents
 

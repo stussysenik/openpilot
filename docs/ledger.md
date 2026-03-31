@@ -1,6 +1,6 @@
 # Ledger
 
-Generated at: 2026-03-31T20:08:47Z
+Generated on: 2026-03-31
 
 ## Table Of Contents
 
