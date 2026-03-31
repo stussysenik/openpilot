@@ -1,4 +1,5 @@
 const std = @import("std");
+const message = @import("../cereal/message.zig");
 
 pub const ServiceKind = enum {
     critical,
@@ -16,10 +17,47 @@ pub const ServiceKind = enum {
     }
 };
 
+pub const StartupPhase = enum {
+    bootstrap,
+    devices,
+    localization,
+    perception,
+    control,
+    observability,
+
+    pub fn label(self: StartupPhase) []const u8 {
+        return switch (self) {
+            .bootstrap => "bootstrap",
+            .devices => "devices",
+            .localization => "localization",
+            .perception => "perception",
+            .control => "control",
+            .observability => "observability",
+        };
+    }
+};
+
+pub const RestartPolicy = enum {
+    manual,
+    on_failure,
+    always,
+
+    pub fn label(self: RestartPolicy) []const u8 {
+        return switch (self) {
+            .manual => "manual",
+            .on_failure => "on-failure",
+            .always => "always",
+        };
+    }
+};
+
 pub const ServiceDescriptor = struct {
     id: []const u8,
     source_path: []const u8,
+    topic: message.Topic,
     kind: ServiceKind,
+    startup_phase: StartupPhase,
+    restart_policy: RestartPolicy,
     loop_hz: u16,
     depends_on: []const []const u8,
     notes: []const u8,
@@ -29,7 +67,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "manager",
         .source_path = "system/manager",
+        .topic = .device_state,
         .kind = .critical,
+        .startup_phase = .bootstrap,
+        .restart_policy = .always,
         .loop_hz = 1,
         .depends_on = &.{},
         .notes = "Owns process supervision and lifecycle management.",
@@ -37,7 +78,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "logmessaged",
         .source_path = "system/logmessaged.py",
+        .topic = .device_state,
         .kind = .observability,
+        .startup_phase = .observability,
+        .restart_policy = .always,
         .loop_hz = 10,
         .depends_on = &.{"manager"},
         .notes = "Central structured logging fan-out.",
@@ -45,7 +89,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "pandad",
         .source_path = "selfdrive/pandad",
+        .topic = .car_state,
         .kind = .critical,
+        .startup_phase = .devices,
+        .restart_policy = .on_failure,
         .loop_hz = 100,
         .depends_on = &.{"manager"},
         .notes = "CAN interface and safety boundary with vehicle hardware.",
@@ -53,7 +100,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "camerad",
         .source_path = "system/camerad",
+        .topic = .device_state,
         .kind = .realtime,
+        .startup_phase = .devices,
+        .restart_policy = .on_failure,
         .loop_hz = 20,
         .depends_on = &.{"manager"},
         .notes = "Camera ingestion and frame publication.",
@@ -61,7 +111,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "locationd",
         .source_path = "selfdrive/locationd",
+        .topic = .live_pose,
         .kind = .realtime,
+        .startup_phase = .localization,
+        .restart_policy = .on_failure,
         .loop_hz = 20,
         .depends_on = &.{ "manager", "pandad" },
         .notes = "Localization, pose estimation, and calibration.",
@@ -69,7 +122,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "modeld",
         .source_path = "selfdrive/modeld",
+        .topic = .model_v2,
         .kind = .realtime,
+        .startup_phase = .perception,
+        .restart_policy = .on_failure,
         .loop_hz = 20,
         .depends_on = &.{ "manager", "camerad" },
         .notes = "Model inference pipeline for path and scene understanding.",
@@ -77,7 +133,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "monitoringd",
         .source_path = "selfdrive/monitoring",
+        .topic = .monitoring_state,
         .kind = .critical,
+        .startup_phase = .perception,
+        .restart_policy = .on_failure,
         .loop_hz = 10,
         .depends_on = &.{ "manager", "camerad" },
         .notes = "Driver monitoring and watchdog behavior.",
@@ -85,7 +144,10 @@ pub const services = [_]ServiceDescriptor{
     .{
         .id = "selfdrived",
         .source_path = "selfdrive/selfdrived",
+        .topic = .controls_state,
         .kind = .critical,
+        .startup_phase = .control,
+        .restart_policy = .on_failure,
         .loop_hz = 100,
         .depends_on = &.{ "manager", "pandad", "locationd", "modeld", "monitoringd" },
         .notes = "High-level driving policy and actuator orchestration.",
@@ -100,11 +162,20 @@ pub fn countCritical() usize {
     return total;
 }
 
+pub fn indexOf(id: []const u8) ?usize {
+    for (services, 0..) |svc, idx| {
+        if (std.mem.eql(u8, svc.id, id)) return idx;
+    }
+    return null;
+}
+
 pub fn render(writer: anytype) !void {
     for (services) |svc| {
-        try writer.print("- {s} [{s}] {d} Hz :: {s}\n", .{
+        try writer.print("- {s} [{s}] {s}, restart {s}, {d} Hz :: {s}\n", .{
             svc.id,
             svc.kind.label(),
+            svc.startup_phase.label(),
+            svc.restart_policy.label(),
             svc.loop_hz,
             svc.notes,
         });
@@ -113,4 +184,9 @@ pub fn render(writer: anytype) !void {
 
 test "critical service count stays explicit" {
     try std.testing.expectEqual(@as(usize, 4), countCritical());
+}
+
+test "service lookup stays stable for runtime supervision" {
+    try std.testing.expectEqual(@as(?usize, 5), indexOf("modeld"));
+    try std.testing.expectEqual(@as(?usize, null), indexOf("missingd"));
 }

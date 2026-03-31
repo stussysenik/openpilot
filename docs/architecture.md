@@ -17,9 +17,19 @@ Rebuild the runtime spine of the referenced openpilot fork in Zig without preten
 - service dependencies
 - critical vs non-critical daemons
 - startup ordering
-- future health reporting
+- health transitions and restart intent
 
-### 3. Simulator-First Control
+### 3. Typed Event Publication
+
+`cereal` now contains a small in-memory event bus for the rewrite phase. It is not a replacement for openpilot's production messaging yet, but it is enough to make state transitions explicit while the runtime is still local and simulator-first.
+
+The current bus is used to:
+
+- publish supervisor transitions
+- keep per-topic event counts without allocation-heavy plumbing
+- expose a CLI-visible event stream for rewrite inspection
+
+### 4. Simulator-First Control
 
 Vehicle control is introduced behind clear inputs and outputs. The first controller code in `src/openpilot/selfdrive/controller.zig` is intentionally small:
 
@@ -30,6 +40,6 @@ Vehicle control is introduced behind clear inputs and outputs. The first control
 
 That keeps the first safety boundary auditable before the rewrite touches hardware.
 
-### 4. Documentation As Part Of The Runtime
+### 5. Documentation As Part Of The Runtime
 
 `readme.md`, `progress.md`, and the files in `docs/` are part of the rewrite contract. Every ported subsystem should update both code and status tracking so the migration remains inspectable.

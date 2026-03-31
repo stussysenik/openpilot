@@ -19,6 +19,16 @@ pub fn run(args: []const []const u8) !void {
         return;
     }
 
+    if (std.mem.eql(u8, command, "health")) {
+        try renderHealth(stdout);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "events")) {
+        try renderEvents(stdout);
+        return;
+    }
+
     if (std.mem.eql(u8, command, "roadmap")) {
         try renderRoadmap(stdout);
         return;
@@ -37,7 +47,7 @@ pub fn run(args: []const []const u8) !void {
 fn renderOverview(writer: anytype) !void {
     const defaults = config.RewriteConfig.defaults(.desktop);
     const summary = manifest.summary();
-    const runtime = manager.snapshot();
+    const runtime = try manager.snapshot();
 
     try writer.print("openpilot-zig\n", .{});
     try writer.print("Source fork: https://github.com/stussysenik/openpilot\n", .{});
@@ -48,9 +58,12 @@ fn renderOverview(writer: anytype) !void {
         summary.scaffolded,
         summary.in_progress,
     });
-    try writer.print("Services: {d} defined, {d} critical\n\n", .{
+    try writer.print("Services: {d} defined, {d} critical, {d} ready, {d} degraded, {d} events\n\n", .{
         runtime.total_services,
         runtime.critical_services,
+        runtime.ready_services,
+        runtime.degraded_services,
+        runtime.published_events,
     });
     try manifest.render(writer);
 }
@@ -60,6 +73,16 @@ fn renderServices(writer: anytype) !void {
     try manager.render(writer);
     try writer.print("\nSource service inventory\n", .{});
     try service.render(writer);
+}
+
+fn renderHealth(writer: anytype) !void {
+    try writer.print("Runtime health snapshot\n", .{});
+    try manager.renderHealth(writer);
+}
+
+fn renderEvents(writer: anytype) !void {
+    try writer.print("Runtime event stream\n", .{});
+    try manager.renderEvents(writer);
 }
 
 fn renderRoadmap(writer: anytype) !void {
@@ -73,5 +96,5 @@ fn renderRoadmap(writer: anytype) !void {
 
 fn renderHelp(writer: anytype) !void {
     try writer.print("Usage: zig build run -- <command>\n", .{});
-    try writer.print("Commands: overview, services, roadmap, help\n", .{});
+    try writer.print("Commands: overview, services, health, events, roadmap, help\n", .{});
 }

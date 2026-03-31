@@ -54,9 +54,9 @@ pub const subsystems = [_]Subsystem{
         .source_path = "cereal",
         .zig_path = "src/openpilot/cereal",
         .phase = "foundation",
-        .status = .scaffolded,
+        .status = .in_progress,
         .priority = 1,
-        .notes = "Typed message schema layer replacing Python and Cap'n Proto glue incrementally.",
+        .notes = "Typed message schema and in-memory event bus replacing Python and Cap'n Proto glue incrementally.",
         .depends_on = &.{"common"},
     },
     .{
@@ -64,9 +64,9 @@ pub const subsystems = [_]Subsystem{
         .source_path = "system/manager",
         .zig_path = "src/openpilot/system/manager.zig",
         .phase = "runtime",
-        .status = .scaffolded,
+        .status = .in_progress,
         .priority = 1,
-        .notes = "Deterministic service supervision and startup sequencing.",
+        .notes = "Deterministic service supervision, startup sequencing, and runtime health snapshots.",
         .depends_on = &.{ "common", "cereal" },
     },
     .{
@@ -161,7 +161,7 @@ pub fn render(writer: anytype) !void {
 test "rewrite summary counts match subsystem inventory" {
     const result = summary();
     try std.testing.expectEqual(@as(usize, subsystems.len), result.total);
-    try std.testing.expectEqual(@as(usize, 4), result.scaffolded);
-    try std.testing.expectEqual(@as(usize, 1), result.in_progress);
+    try std.testing.expectEqual(@as(usize, 2), result.scaffolded);
+    try std.testing.expectEqual(@as(usize, 3), result.in_progress);
     try std.testing.expectEqual(@as(usize, 4), result.planned);
 }

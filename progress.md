@@ -16,14 +16,14 @@ Last updated: 2026-03-31
 | --- | --- | --- |
 | Repository bootstrap | validated | Zig workspace, docs, and release automation are present |
 | `common` | scaffolded | configuration and shared runtime types exist |
-| `cereal` | scaffolded | typed message surface started |
-| `system/manager` | scaffolded | startup order and service inventory are explicit |
+| `cereal` | in-progress | typed message surface now includes an in-memory event bus |
+| `system/manager` | in-progress | service descriptors, health states, and event publication exist |
 | `selfdrive/control` | scaffolded | simulator-first actuator control skeleton exists |
 | `system/hardware` | planned | hardware abstraction still missing |
 | `selfdrive/location` | planned | no localization pipeline yet |
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
-| `tools/cli` | in-progress | reporting commands exist, more inspection commands needed |
+| `tools/cli` | in-progress | reporting now includes runtime health and event inspection |
 
 ## Phase Tracker
 
@@ -37,11 +37,11 @@ Last updated: 2026-03-31
 
 ## Immediate Next Steps
 
-1. Replace static service inventory with real process descriptors and health states.
-2. Define a typed event bus that can bridge existing `cereal` topics during migration.
-3. Port a replay-friendly control loop from `selfdrive/controls` into Zig.
-4. Add source compatibility notes for `system/hardware` and `pandad`.
-5. Start recording replay and simulator validation criteria for each subsystem.
+1. Replace the demo supervisor with real process execution and restart policy hooks.
+2. Port a replay-friendly control loop from `selfdrive/controls` into Zig.
+3. Add source compatibility notes for `system/hardware` and `pandad`.
+4. Start recording replay and simulator validation criteria for each subsystem.
+5. Define hardware-facing transport boundaries for CAN and camera ingestion.
 
 ## Decisions
 

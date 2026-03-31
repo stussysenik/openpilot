@@ -29,7 +29,8 @@ The initial rewrite foundation is in place:
 
 - a Zig workspace builds and runs on Zig `0.15.2`
 - the major source domains are mapped into `common`, `cereal`, `system`, and `selfdrive`
-- the CLI can report rewrite inventory, service inventory, and roadmap status
+- the runtime now includes explicit service descriptors, health transitions, and a typed event bus
+- the CLI can report rewrite inventory, service inventory, runtime health, event stream, and roadmap status
 - semantic-release and conventional commit tooling are configured for `main`
 - progress is tracked in [progress.md](progress.md)
 
@@ -38,8 +39,8 @@ Current rewrite inventory:
 | Subsystem | Source | Zig target | Status |
 | --- | --- | --- | --- |
 | `common` | `common` | `src/openpilot/common` | scaffolded |
-| `cereal` | `cereal` | `src/openpilot/cereal` | scaffolded |
-| `system/manager` | `system/manager` | `src/openpilot/system/manager.zig` | scaffolded |
+| `cereal` | `cereal` | `src/openpilot/cereal` | in-progress |
+| `system/manager` | `system/manager` | `src/openpilot/system/manager.zig` | in-progress |
 | `system/hardware` | `system/hardware` | `src/openpilot/system` | planned |
 | `selfdrive/control` | `selfdrive/controls` | `src/openpilot/selfdrive/controller.zig` | scaffolded |
 | `selfdrive/location` | `selfdrive/locationd` | `src/openpilot/selfdrive` | planned |
@@ -71,6 +72,8 @@ zig build
 zig build test
 zig build run -- overview
 zig build run -- services
+zig build run -- health
+zig build run -- events
 zig build run -- roadmap
 npm install
 npm run release:dry
