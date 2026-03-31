@@ -11,8 +11,8 @@
 - replace the demo supervisor with real process descriptors and execution hooks
 - turn the current short-lived launch demo into persistent supervision with restart loops
 - persist service health states and restart policy decisions
-- bridge the current typed message bus to source-compatible messaging boundaries
-- deepen the virtual hardware simulator from deterministic packet and frame playback into source-compatible schemas
+- bridge the current typed message bus and playback schemas to source-compatible messaging boundaries
+- publish schema snapshots across runtime boundaries instead of keeping them inside the simulator only
 
 ## Phase 3: Control Path
 

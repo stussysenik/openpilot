@@ -61,6 +61,16 @@ pub fn run(args: []const []const u8) !void {
         return;
     }
 
+    if (std.mem.eql(u8, command, "playback-schema")) {
+        try renderPlaybackSchema(stdout, args);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "playback-schema-trace")) {
+        try renderPlaybackSchemaTrace(stdout, args);
+        return;
+    }
+
     if (std.mem.eql(u8, command, "replay")) {
         try renderReplay(stdout, args);
         return;
@@ -174,6 +184,22 @@ fn renderPlaybackTrace(writer: anytype, args: []const []const u8) !void {
     try virtual_hardware.renderPlaybackTrace(writer, gpa.allocator(), scenario_path);
 }
 
+fn renderPlaybackSchema(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const scenario_path = if (args.len > 2) args[2] else null;
+    try virtual_hardware.renderPlaybackSchema(writer, gpa.allocator(), scenario_path);
+}
+
+fn renderPlaybackSchemaTrace(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const scenario_path = if (args.len > 2) args[2] else null;
+    try virtual_hardware.renderPlaybackSchemaTrace(writer, gpa.allocator(), scenario_path);
+}
+
 fn renderReplay(writer: anytype, args: []const []const u8) !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
@@ -201,5 +227,5 @@ fn renderRoadmap(writer: anytype) !void {
 
 fn renderHelp(writer: anytype) !void {
     try writer.print("Usage: zig build run -- <command>\n", .{});
-    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, playback, playback-trace, replay, replay-trace, roadmap, help\n", .{});
+    try writer.print("Commands: overview, services, health, events, launch-plan, launch-demo, simulate, simulate-trace, playback, playback-trace, playback-schema, playback-schema-trace, replay, replay-trace, roadmap, help\n", .{});
 }

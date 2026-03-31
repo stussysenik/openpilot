@@ -9,6 +9,7 @@ pub const common = struct {
 pub const cereal = struct {
     pub const bus = @import("cereal/bus.zig");
     pub const message = @import("cereal/message.zig");
+    pub const schema = @import("cereal/schema.zig");
 };
 
 pub const selfdrive = struct {

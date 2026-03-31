@@ -56,7 +56,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "foundation",
         .status = .in_progress,
         .priority = 1,
-        .notes = "Typed message schema and in-memory event bus replacing Python and Cap'n Proto glue incrementally.",
+        .notes = "Typed message schemas now include an in-memory event bus plus shared playback contracts replacing Python and Cap'n Proto glue incrementally.",
         .depends_on = &.{"common"},
     },
     .{
@@ -76,7 +76,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "runtime",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Virtual hardware abstraction now models simulator-first CAN traffic, packet playback, camera frame metadata, GPS quality, and recovery testing.",
+        .notes = "Virtual hardware abstraction now models simulator-first CAN traffic, schema-backed frame playback, road-camera metadata, GPS quality, and recovery testing.",
         .depends_on = &.{"common"},
     },
     .{
@@ -126,7 +126,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "tooling",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Native Zig diagnostics now include launch planning, process demos, payload playback, and generated documentation inputs.",
+        .notes = "Native Zig diagnostics now include launch planning, process demos, payload playback, schema inspection, and generated documentation inputs.",
         .depends_on = &.{ "common", "system/manager" },
     },
 };

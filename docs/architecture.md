@@ -21,13 +21,19 @@ Rebuild the runtime spine of the referenced openpilot fork in Zig without preten
 
 ### 3. Typed Event Publication
 
-`cereal` now contains a small in-memory event bus for the rewrite phase. It is not a replacement for openpilot's production messaging yet, but it is enough to make state transitions explicit while the runtime is still local and simulator-first.
+`cereal` now contains a small in-memory event bus plus shared playback schemas for the rewrite phase. It is not a replacement for openpilot's production messaging yet, but it is enough to make state transitions explicit while the runtime is still local and simulator-first.
 
 The current bus is used to:
 
 - publish supervisor transitions
 - keep per-topic event counts without allocation-heavy plumbing
 - expose a CLI-visible event stream for rewrite inspection
+
+The schema layer is used to:
+
+- define shared `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState` playback contracts
+- keep simulator playback and future runtime publications aligned to one typed contract surface
+- separate source-shaped messages from the lower-level encoded frame transport used for playback traces
 
 ### 4. Virtual Hardware Before Real Hardware
 
@@ -45,8 +51,8 @@ The simulator has now moved one step closer to real hardware semantics:
 - camera health is derived from frame delivery and latency
 - GPS health is derived from satellite count and horizontal error
 - control guardrails clamp planner intent when stream quality drops
-- deterministic CAN payloads are emitted for speed, path, actuator, and sensor health
-- camera frame playback now carries scene tag, resolution, lane confidence, and exposure metadata
+- deterministic encoded CAN frames are emitted for `carState`, `modelV2`, `controlsState`, and `deviceState`
+- schema-level `roadCameraState` playback now carries scene tag, resolution, lane confidence, and exposure metadata
 
 ### 5. Simulator-First Control
 

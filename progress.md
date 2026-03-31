@@ -16,15 +16,15 @@ Last updated: 2026-03-31
 | --- | --- | --- |
 | Repository bootstrap | validated | Zig workspace, docs, and release automation are present |
 | `common` | scaffolded | configuration and shared runtime types exist |
-| `cereal` | in-progress | typed message surface now includes an in-memory event bus |
+| `cereal` | in-progress | typed message surface now includes an in-memory event bus and shared playback schema contracts |
 | `system/manager` | in-progress | service descriptors, health states, event publication, and process launch hooks exist |
-| `system/hardware` | in-progress | virtual hardware simulator now models stream quality plus deterministic CAN packet and camera frame playback |
+| `system/hardware` | in-progress | virtual hardware simulator now models stream quality plus schema-backed CAN frame and road-camera playback |
 | `selfdrive/control` | in-progress | replay analysis and risk scoring now run over virtual hardware scenarios with stream-based planner guardrails |
 | `selfdrive/location` | planned | no localization pipeline yet |
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
-| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, payload playback, and simulation commands |
-| `tools/elixir` | in-progress | simulator, playback, replay, service stub, and doc-sync scripts exist without extra dependencies |
+| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, payload playback, schema inspection, and simulation commands |
+| `tools/elixir` | in-progress | simulator, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies |
 | `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
 
 ## Phase Tracker
@@ -40,10 +40,10 @@ Last updated: 2026-03-31
 ## Immediate Next Steps
 
 1. Expand the launch demo from short-lived child processes into long-running supervised daemons.
-2. Expand the replay runner from scalar commands into planner and actuator state models.
-3. Turn the current deterministic payload playback into source-compatible packet and frame payload schemas.
+2. Publish the new `cereal` schema snapshots onto runtime messaging boundaries instead of keeping them simulator-local.
+3. Expand the replay runner from scalar commands into planner and actuator state models.
 4. Keep generated ledger and hyperdata outputs in sync with every runtime milestone.
-5. Bridge simulator traces to source-compatible messaging boundaries.
+5. Map simulator schema traces onto source-compatible service and transport boundaries.
 
 ## Decisions
 

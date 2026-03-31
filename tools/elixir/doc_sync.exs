@@ -38,6 +38,11 @@ defmodule OpenpilotZig.DocSync do
         |> cmd!("zig", ["build", "run", "--", "playback-trace", "tools/scenarios/virtual_commute.csv"])
         |> summarize_trace!(repo_root, "playback-trace.txt", "tools/elixir/playback_summary.exs")
         |> parse_summary(),
+      schema_summary:
+        repo_root
+        |> cmd!("zig", ["build", "run", "--", "playback-schema-trace", "tools/scenarios/virtual_commute.csv"])
+        |> summarize_trace!(repo_root, "schema-trace.txt", "tools/elixir/schema_summary.exs")
+        |> parse_summary(),
       replay_summary:
         repo_root
         |> cmd!("zig", ["build", "run", "--", "replay-trace", "tools/scenarios/virtual_commute.csv"])
@@ -196,6 +201,12 @@ defmodule OpenpilotZig.DocSync do
 
     ```text
     #{render_summary(assigns.validation.playback_summary)}
+    ```
+
+    ### Playback Schema
+
+    ```text
+    #{render_summary(assigns.validation.schema_summary)}
     ```
 
     ### Replay Summary
