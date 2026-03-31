@@ -1,0 +1,26 @@
+{
+  "name": "openpilot-zig",
+  "private": true,
+  "version": "0.0.0-development",
+  "description": "Zig rewrite foundation for the stussysenik/openpilot fork.",
+  "engines": {
+    "node": ">=20.8.1"
+  },
+  "scripts": {
+    "build": "zig build",
+    "test": "zig build test",
+    "lint:commits": "commitlint --from ${FROM_REF:-HEAD~1} --to ${TO_REF:-HEAD}",
+    "release": "semantic-release",
+    "release:dry": "SEMANTIC_RELEASE_REPOSITORY_URL=. semantic-release --dry-run --no-ci"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.5.0",
+    "@commitlint/config-conventional": "^20.5.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/commit-analyzer": "^13.0.1",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^11.0.6",
+    "@semantic-release/release-notes-generator": "^14.1.0",
+    "semantic-release": "^24.2.9"
+  }
+}
