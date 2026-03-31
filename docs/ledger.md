@@ -90,10 +90,26 @@ max_exposure_ratio=1.82
 min_lane_confidence=0.48
 min_lead_distance_m=18.0
 notable_scenes=camera-drop:camera-drop,can-fault:can-fault,gps-jitter:gps-jitter
-reduced_packet_ticks=0
+reduced_frame_ticks=0
 ticks=8
-total_can_packets=28
-zero_packet_ticks=1
+total_can_frames=28
+zero_frame_ticks=1
+```
+
+### Playback Schema
+
+```text
+degraded_can_ticks=0
+failed_device_ticks=1
+guardrail_ticks=3
+max_curvature_guardrail_delta=0.014
+max_gps_error_m=6.5
+max_speed_guardrail_delta_mps=9.0
+min_camera_width=1280
+min_lane_confidence=0.48
+notable_notes=camera-drop,can-fault,gps-jitter
+override_ticks=1
+ticks=8
 ```
 
 ### Replay Summary
