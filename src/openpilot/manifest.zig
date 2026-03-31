@@ -72,11 +72,11 @@ pub const subsystems = [_]Subsystem{
     .{
         .name = "system/hardware",
         .source_path = "system/hardware",
-        .zig_path = "src/openpilot/system",
+        .zig_path = "src/openpilot/system/hardware/virtual.zig",
         .phase = "runtime",
-        .status = .planned,
+        .status = .in_progress,
         .priority = 2,
-        .notes = "Hardware abstraction for sensors, cameras, storage, and modem interfaces.",
+        .notes = "Virtual hardware abstraction now exists for simulator-first sensors, CAN, and recovery testing.",
         .depends_on = &.{"common"},
     },
     .{
@@ -162,6 +162,6 @@ test "rewrite summary counts match subsystem inventory" {
     const result = summary();
     try std.testing.expectEqual(@as(usize, subsystems.len), result.total);
     try std.testing.expectEqual(@as(usize, 2), result.scaffolded);
-    try std.testing.expectEqual(@as(usize, 3), result.in_progress);
-    try std.testing.expectEqual(@as(usize, 4), result.planned);
+    try std.testing.expectEqual(@as(usize, 4), result.in_progress);
+    try std.testing.expectEqual(@as(usize, 3), result.planned);
 }

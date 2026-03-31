@@ -29,7 +29,17 @@ The current bus is used to:
 - keep per-topic event counts without allocation-heavy plumbing
 - expose a CLI-visible event stream for rewrite inspection
 
-### 4. Simulator-First Control
+### 4. Virtual Hardware Before Real Hardware
+
+Without a car or device harness, the rewrite is still meaningful if the simulated boundaries are honest. The repository now treats virtual hardware as a first-class development mode:
+
+- Common Lisp defines scenario timelines
+- Zig executes the virtual hardware and control loop
+- Elixir summarizes machine-readable traces for operator-style inspection
+
+This is not a substitute for hardware validation, but it is enough to verify dependency ordering, degraded-state behavior, recovery paths, and controller outputs.
+
+### 5. Simulator-First Control
 
 Vehicle control is introduced behind clear inputs and outputs. The first controller code in `src/openpilot/selfdrive/controller.zig` is intentionally small:
 
@@ -40,6 +50,6 @@ Vehicle control is introduced behind clear inputs and outputs. The first control
 
 That keeps the first safety boundary auditable before the rewrite touches hardware.
 
-### 5. Documentation As Part Of The Runtime
+### 6. Documentation As Part Of The Runtime
 
 `readme.md`, `progress.md`, and the files in `docs/` are part of the rewrite contract. Every ported subsystem should update both code and status tracking so the migration remains inspectable.

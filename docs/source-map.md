@@ -12,7 +12,7 @@
 | `common` | shared utilities, params, timing, helpers | `src/openpilot/common` |
 | `cereal` | message schemas and service definitions | `src/openpilot/cereal` |
 | `system/manager` | runtime supervision | `src/openpilot/system/manager.zig` |
-| `system/hardware` | device and platform abstractions | `src/openpilot/system` |
+| `system/hardware` | device and platform abstractions | `src/openpilot/system/hardware/virtual.zig` |
 | `selfdrive/controls` | control logic | `src/openpilot/selfdrive/controller.zig` |
 | `selfdrive/locationd` | localization | `src/openpilot/selfdrive` |
 | `selfdrive/modeld` | model inference | `src/openpilot/selfdrive` |

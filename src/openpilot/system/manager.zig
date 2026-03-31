@@ -166,6 +166,11 @@ pub const Supervisor = struct {
         }
     }
 
+    pub fn stateOf(self: *const Supervisor, id: []const u8) !message.ServiceState {
+        const managed = self.lookup(id) orelse return error.UnknownService;
+        return managed.state;
+    }
+
     fn lookupMut(self: *Supervisor, id: []const u8) !*ManagedService {
         for (&self.services) |*managed| {
             if (std.mem.eql(u8, managed.descriptor.id, id)) return managed;
@@ -203,14 +208,20 @@ pub const Supervisor = struct {
     }
 };
 
-pub fn buildDemoRuntime() !DemoRuntime {
-    var runtime_bus = event_bus.RuntimeBus.init();
+pub fn bootSupervisor(bus: anytype, payload_hint: []const u8) !Supervisor {
     var supervisor = Supervisor.init();
 
     for (startup_plan, 0..) |entry, index| {
         const timestamp_ns = @as(i128, @intCast(index + 1)) * 1_000_000;
-        try supervisor.activate(entry, timestamp_ns, &runtime_bus, "startup sequence");
+        try supervisor.activate(entry, timestamp_ns, bus, payload_hint);
     }
+
+    return supervisor;
+}
+
+pub fn buildDemoRuntime() !DemoRuntime {
+    var runtime_bus = event_bus.RuntimeBus.init();
+    var supervisor = try bootSupervisor(&runtime_bus, "startup sequence");
 
     try supervisor.degrade(
         "modeld",
@@ -253,6 +264,14 @@ pub fn renderEvents(writer: anytype) !void {
 
 test "startup plan ends with selfdrived" {
     try std.testing.expectEqualStrings("selfdrived", startup_plan[startup_plan.len - 1]);
+}
+
+test "boot supervisor readies the startup plan in order" {
+    var runtime_bus = event_bus.RuntimeBus.init();
+    var supervisor = try bootSupervisor(&runtime_bus, "boot");
+
+    try std.testing.expectEqual(message.ServiceState.ready, try supervisor.stateOf("selfdrived"));
+    try std.testing.expectEqual(@as(usize, startup_plan.len), runtime_bus.len());
 }
 
 test "selfdrived waits for dependencies before activation" {

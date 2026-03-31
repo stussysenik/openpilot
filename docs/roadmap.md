@@ -11,6 +11,7 @@
 - replace the demo supervisor with real process descriptors and execution hooks
 - persist service health states and restart policy decisions
 - bridge the current typed message bus to source-compatible messaging boundaries
+- deepen the virtual hardware simulator until it can drive replay-safe runtime scenarios
 
 ## Phase 3: Control Path
 

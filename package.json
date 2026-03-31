@@ -11,7 +11,11 @@
     "test": "zig build test",
     "lint:commits": "commitlint --from ${FROM_REF:-HEAD~1} --to ${TO_REF:-HEAD}",
     "release": "semantic-release",
-    "release:dry": "SEMANTIC_RELEASE_REPOSITORY_URL=file://$PWD semantic-release --dry-run --no-ci"
+    "release:dry": "SEMANTIC_RELEASE_REPOSITORY_URL=file://$PWD semantic-release --dry-run --no-ci",
+    "sim:export": "sbcl --script tools/lisp/export_scenario.lisp tools/scenarios/virtual_commute.lisp > tools/scenarios/virtual_commute.csv",
+    "sim:run": "zig build run -- simulate tools/scenarios/virtual_commute.csv",
+    "sim:trace": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv",
+    "sim:telemetry": "zig build run -- simulate-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/telemetry_summary.exs"
   },
   "overrides": {
     "lodash-es": "4.17.21"

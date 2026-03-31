@@ -18,12 +18,14 @@ Last updated: 2026-03-31
 | `common` | scaffolded | configuration and shared runtime types exist |
 | `cereal` | in-progress | typed message surface now includes an in-memory event bus |
 | `system/manager` | in-progress | service descriptors, health states, and event publication exist |
+| `system/hardware` | in-progress | virtual hardware simulator exists for CAN, camera, GPS, and override scenarios |
 | `selfdrive/control` | scaffolded | simulator-first actuator control skeleton exists |
-| `system/hardware` | planned | hardware abstraction still missing |
 | `selfdrive/location` | planned | no localization pipeline yet |
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
-| `tools/cli` | in-progress | reporting now includes runtime health and event inspection |
+| `tools/cli` | in-progress | reporting now includes runtime health, event inspection, and simulation commands |
+| `tools/elixir` | in-progress | simulator trace summarizer exists without external dependencies |
+| `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
 
 ## Phase Tracker
 
@@ -39,9 +41,9 @@ Last updated: 2026-03-31
 
 1. Replace the demo supervisor with real process execution and restart policy hooks.
 2. Port a replay-friendly control loop from `selfdrive/controls` into Zig.
-3. Add source compatibility notes for `system/hardware` and `pandad`.
+3. Expand virtual hardware beyond scalar faults into camera/CAN packet streams.
 4. Start recording replay and simulator validation criteria for each subsystem.
-5. Define hardware-facing transport boundaries for CAN and camera ingestion.
+5. Bridge simulator traces to source-compatible messaging boundaries.
 
 ## Decisions
 

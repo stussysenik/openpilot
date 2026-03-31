@@ -16,5 +16,8 @@ pub const selfdrive = struct {
 };
 
 pub const system = struct {
+    pub const hardware = struct {
+        pub const virtual = @import("system/hardware/virtual.zig");
+    };
     pub const manager = @import("system/manager.zig");
 };

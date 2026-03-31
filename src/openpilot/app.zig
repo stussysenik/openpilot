@@ -2,6 +2,7 @@ const std = @import("std");
 const manifest = @import("manifest.zig");
 const config = @import("common/config.zig");
 const service = @import("common/service.zig");
+const virtual_hardware = @import("system/hardware/virtual.zig");
 const manager = @import("system/manager.zig");
 
 pub fn run(args: []const []const u8) !void {
@@ -26,6 +27,16 @@ pub fn run(args: []const []const u8) !void {
 
     if (std.mem.eql(u8, command, "events")) {
         try renderEvents(stdout);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "simulate")) {
+        try renderSimulation(stdout, args);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "simulate-trace")) {
+        try renderSimulationTrace(stdout, args);
         return;
     }
 
@@ -85,6 +96,22 @@ fn renderEvents(writer: anytype) !void {
     try manager.renderEvents(writer);
 }
 
+fn renderSimulation(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const scenario_path = if (args.len > 2) args[2] else null;
+    try virtual_hardware.renderSimulation(writer, gpa.allocator(), scenario_path);
+}
+
+fn renderSimulationTrace(writer: anytype, args: []const []const u8) !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+
+    const scenario_path = if (args.len > 2) args[2] else null;
+    try virtual_hardware.renderTrace(writer, gpa.allocator(), scenario_path);
+}
+
 fn renderRoadmap(writer: anytype) !void {
     try writer.print("Rewrite roadmap\n", .{});
     try writer.print("1. Stabilize the shared runtime primitives in `common` and `cereal`.\n", .{});
@@ -96,5 +123,5 @@ fn renderRoadmap(writer: anytype) !void {
 
 fn renderHelp(writer: anytype) !void {
     try writer.print("Usage: zig build run -- <command>\n", .{});
-    try writer.print("Commands: overview, services, health, events, roadmap, help\n", .{});
+    try writer.print("Commands: overview, services, health, events, simulate, simulate-trace, roadmap, help\n", .{});
 }

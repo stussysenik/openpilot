@@ -1,0 +1,9 @@
+tick_ms,speed_mps,target_speed_mps,target_curvature,can_ok,camera_ok,gps_ok,driver_override,note
+0,0.00,4.00,0.0000,true,true,true,false,boot-rollout
+500,3.00,8.00,0.0100,true,true,true,false,merge-lane
+1000,7.00,11.00,0.0300,true,true,true,false,highway-bend
+1500,10.00,10.00,0.0400,true,false,true,false,camera-drop
+2000,9.00,9.00,0.0200,true,true,false,false,gps-jitter
+2500,8.00,0.00,0.0000,false,true,true,false,can-fault
+3000,6.00,6.00,0.0100,true,true,true,true,driver-override
+3500,5.00,7.00,0.0200,true,true,true,false,recovery

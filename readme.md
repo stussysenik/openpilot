@@ -30,6 +30,7 @@ The initial rewrite foundation is in place:
 - a Zig workspace builds and runs on Zig `0.15.2`
 - the major source domains are mapped into `common`, `cereal`, `system`, and `selfdrive`
 - the runtime now includes explicit service descriptors, health transitions, and a typed event bus
+- virtual hardware can now be simulated locally without a car, using Zig for execution, Common Lisp for scenarios, and Elixir for telemetry summaries
 - the CLI can report rewrite inventory, service inventory, runtime health, event stream, and roadmap status
 - semantic-release and conventional commit tooling are configured for `main`
 - progress is tracked in [progress.md](progress.md)
@@ -41,7 +42,7 @@ Current rewrite inventory:
 | `common` | `common` | `src/openpilot/common` | scaffolded |
 | `cereal` | `cereal` | `src/openpilot/cereal` | in-progress |
 | `system/manager` | `system/manager` | `src/openpilot/system/manager.zig` | in-progress |
-| `system/hardware` | `system/hardware` | `src/openpilot/system` | planned |
+| `system/hardware` | `system/hardware` | `src/openpilot/system/hardware/virtual.zig` | in-progress |
 | `selfdrive/control` | `selfdrive/controls` | `src/openpilot/selfdrive/controller.zig` | scaffolded |
 | `selfdrive/location` | `selfdrive/locationd` | `src/openpilot/selfdrive` | planned |
 | `selfdrive/model` | `selfdrive/modeld` | `src/openpilot/selfdrive` | planned |
@@ -59,6 +60,7 @@ Current rewrite inventory:
 │   ├── common
 │   ├── selfdrive
 │   └── system
+├── tools
 ├── build.zig
 ├── package.json
 ├── progress.md
@@ -74,8 +76,13 @@ zig build run -- overview
 zig build run -- services
 zig build run -- health
 zig build run -- events
+zig build run -- simulate
+zig build run -- simulate-trace
 zig build run -- roadmap
 npm install
+npm run sim:export
+npm run sim:run
+npm run sim:telemetry
 npm run release:dry
 ```
 
@@ -103,6 +110,8 @@ Release automation lives in:
 - [docs/architecture.md](docs/architecture.md): current runtime design direction
 - [docs/source-map.md](docs/source-map.md): source fork to Zig module mapping
 - [docs/roadmap.md](docs/roadmap.md): staged migration plan
+- [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
+- [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
 
 ## Source Reference
 
