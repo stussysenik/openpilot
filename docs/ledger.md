@@ -232,6 +232,7 @@ ticks=8
 - `milestone/cereal-playback-schemas`
 - `milestone/runtime-message-bus`
 - `milestone/simulator-dashboard`
+- `milestone/simulator-dashboard-streaming`
 
 ### All Tags
 
@@ -247,3 +248,4 @@ ticks=8
 - `milestone/cereal-playback-schemas`
 - `milestone/runtime-message-bus`
 - `milestone/simulator-dashboard`
+- `milestone/simulator-dashboard-streaming`
