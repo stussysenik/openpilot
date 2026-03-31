@@ -12,7 +12,7 @@
 - turn the current short-lived launch demo into persistent supervision with restart loops
 - persist service health states and restart policy decisions
 - bridge the current typed message bus to source-compatible messaging boundaries
-- deepen the virtual hardware simulator from stream-quality signals into packet and frame payload playback
+- deepen the virtual hardware simulator from deterministic packet and frame playback into source-compatible schemas
 
 ## Phase 3: Control Path
 

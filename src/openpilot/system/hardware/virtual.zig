@@ -47,6 +47,29 @@ pub const SensorAssessment = struct {
     }
 };
 
+pub const CanPacket = struct {
+    bus: u8,
+    address: u16,
+    label: []const u8,
+    payload: [8]u8,
+};
+
+pub const CameraFrame = struct {
+    frame_id: u32,
+    scene_tag: []const u8,
+    width: u16,
+    height: u16,
+    lane_confidence: f32,
+    lead_distance_m: f32,
+    exposure_ratio: f32,
+};
+
+pub const PlaybackArtifacts = struct {
+    can_packets: [4]CanPacket = undefined,
+    can_packet_count: usize = 0,
+    camera_frame: CameraFrame,
+};
+
 pub const Scenario = struct {
     name: []const u8,
     steps: []const VirtualStep,
@@ -70,6 +93,7 @@ pub const StepResult = struct {
     plan: controller.PlannerOutput,
     command: controller.ActuatorCommand,
     sensors: SensorAssessment,
+    playback: PlaybackArtifacts,
     snapshot: manager.RuntimeSnapshot,
 
     pub fn guardrailActive(self: StepResult) bool {
@@ -358,6 +382,116 @@ pub fn renderTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const
     }
 }
 
+pub fn renderPlayback(writer: anytype, allocator: std.mem.Allocator, path: ?[]const u8) !void {
+    var scenario = try loadScenario(allocator, path);
+    defer scenario.deinit(allocator);
+
+    var state = try initSimulationState();
+
+    try writer.print("Virtual payload playback\n", .{});
+    try writer.print("Scenario: {s}\n", .{scenario.name});
+
+    for (scenario.steps, 0..) |step, index| {
+        const result = try simulateStep(&state, step);
+        try writer.print(
+            "{d}. {d} ms can packets {d} frame {d} {s} lane {d:.2} lead {d:.2} exposure {d:.2}\n",
+            .{
+                index + 1,
+                result.step.tick_ms,
+                result.playback.can_packet_count,
+                result.playback.camera_frame.frame_id,
+                result.playback.camera_frame.scene_tag,
+                result.playback.camera_frame.lane_confidence,
+                result.playback.camera_frame.lead_distance_m,
+                result.playback.camera_frame.exposure_ratio,
+            },
+        );
+
+        if (result.playback.can_packet_count == 0) {
+            try writer.print("   can packets unavailable [{s}]\n", .{result.sensors.can.label()});
+        } else {
+            for (result.playback.can_packets[0..result.playback.can_packet_count]) |packet| {
+                var payload_buffer: [16]u8 = undefined;
+                try writer.print(
+                    "   can bus {d} addr 0x{x:0>3} {s} payload {s}\n",
+                    .{
+                        packet.bus,
+                        packet.address,
+                        packet.label,
+                        payloadHex(packet.payload, &payload_buffer),
+                    },
+                );
+            }
+        }
+
+        try writer.print(
+            "   frame {d}x{d} sensors can={s} camera={s} gps={s} note={s}\n",
+            .{
+                result.playback.camera_frame.width,
+                result.playback.camera_frame.height,
+                result.sensors.can.label(),
+                result.sensors.camera.label(),
+                result.sensors.gps.label(),
+                result.step.note,
+            },
+        );
+    }
+}
+
+pub fn renderPlaybackTrace(writer: anytype, allocator: std.mem.Allocator, path: ?[]const u8) !void {
+    var scenario = try loadScenario(allocator, path);
+    defer scenario.deinit(allocator);
+
+    var state = try initSimulationState();
+
+    try writer.print(
+        "tick_ms|can_packet_count|speed_payload|path_payload|actuator_payload|health_payload|frame_id|frame_scene|frame_width|frame_height|lane_confidence|lead_distance_m|exposure_ratio|can_state|camera_state|gps_state|note\n",
+        .{},
+    );
+
+    for (scenario.steps) |step| {
+        const result = try simulateStep(&state, step);
+
+        var speed_payload = [_]u8{ '-', '-' };
+        var path_payload = [_]u8{ '-', '-' };
+        var actuator_payload = [_]u8{ '-', '-' };
+        var health_payload = [_]u8{ '-', '-' };
+
+        const speed_packet = findPacket(result.playback, "speedState");
+        const path_packet = findPacket(result.playback, "pathPlan");
+        const actuator_packet = findPacket(result.playback, "actuatorCmd");
+        const health_packet = findPacket(result.playback, "sensorHealth");
+
+        var speed_buffer: [16]u8 = undefined;
+        var path_buffer: [16]u8 = undefined;
+        var actuator_buffer: [16]u8 = undefined;
+        var health_buffer: [16]u8 = undefined;
+
+        try writer.print(
+            "{d}|{d}|{s}|{s}|{s}|{s}|{d}|{s}|{d}|{d}|{d:.2}|{d:.2}|{d:.2}|{s}|{s}|{s}|{s}\n",
+            .{
+                result.step.tick_ms,
+                result.playback.can_packet_count,
+                if (speed_packet) |packet| payloadHex(packet.payload, &speed_buffer) else speed_payload[0..],
+                if (path_packet) |packet| payloadHex(packet.payload, &path_buffer) else path_payload[0..],
+                if (actuator_packet) |packet| payloadHex(packet.payload, &actuator_buffer) else actuator_payload[0..],
+                if (health_packet) |packet| payloadHex(packet.payload, &health_buffer) else health_payload[0..],
+                result.playback.camera_frame.frame_id,
+                result.playback.camera_frame.scene_tag,
+                result.playback.camera_frame.width,
+                result.playback.camera_frame.height,
+                result.playback.camera_frame.lane_confidence,
+                result.playback.camera_frame.lead_distance_m,
+                result.playback.camera_frame.exposure_ratio,
+                result.sensors.can.label(),
+                result.sensors.camera.label(),
+                result.sensors.gps.label(),
+                result.step.note,
+            },
+        );
+    }
+}
+
 pub fn initSimulationState() !SimulationState {
     var bus = event_bus.RuntimeBus.init();
     const supervisor = try manager.bootSupervisor(&bus, "virtual startup");
@@ -375,12 +509,14 @@ pub fn simulateStep(state: *SimulationState, step: VirtualStep) !StepResult {
     const plan = derivePlannerOutput(step, sensors);
 
     const command = controller.computeCommand(plan, step.speed_mps);
+    const playback = derivePlayback(step, plan, command, sensors);
 
     return .{
         .step = step,
         .plan = plan,
         .command = command,
         .sensors = sensors,
+        .playback = playback,
         .snapshot = state.supervisor.snapshot(state.bus.len()),
     };
 }
@@ -532,6 +668,189 @@ fn derivePlannerOutput(step: VirtualStep, sensors: SensorAssessment) controller.
     };
 }
 
+fn derivePlayback(
+    step: VirtualStep,
+    plan: controller.PlannerOutput,
+    command: controller.ActuatorCommand,
+    sensors: SensorAssessment,
+) PlaybackArtifacts {
+    var artifacts = PlaybackArtifacts{
+        .camera_frame = deriveCameraFrame(step, plan, sensors),
+    };
+
+    switch (sensors.can) {
+        .failed => {},
+        .degraded => {
+            artifacts.can_packets[0] = buildSpeedPacket(step, plan, sensors);
+            artifacts.can_packets[1] = buildHealthPacket(step, sensors);
+            artifacts.can_packet_count = 2;
+        },
+        .nominal => {
+            artifacts.can_packets[0] = buildSpeedPacket(step, plan, sensors);
+            artifacts.can_packets[1] = buildPathPacket(step, plan);
+            artifacts.can_packets[2] = buildActuatorPacket(command);
+            artifacts.can_packets[3] = buildHealthPacket(step, sensors);
+            artifacts.can_packet_count = 4;
+        },
+    }
+
+    return artifacts;
+}
+
+fn deriveCameraFrame(
+    step: VirtualStep,
+    plan: controller.PlannerOutput,
+    sensors: SensorAssessment,
+) CameraFrame {
+    var width: u16 = 1920;
+    var height: u16 = 1080;
+    var lane_confidence: f32 = clamp01(0.96 - (@abs(plan.target_curvature) * 3.5) - (@as(f32, @floatFromInt(step.camera_latency_ms)) / 500.0));
+    var exposure_ratio: f32 = 1.0 + (@as(f32, @floatFromInt(step.camera_latency_ms)) / 220.0);
+
+    switch (sensors.camera) {
+        .nominal => {},
+        .degraded => {
+            width = 1280;
+            height = 720;
+            lane_confidence = @min(lane_confidence, 0.48);
+            exposure_ratio = @max(exposure_ratio, 1.45);
+        },
+        .failed => {
+            width = 640;
+            height = 360;
+            lane_confidence = 0.0;
+            exposure_ratio = 2.0;
+        },
+    }
+
+    if (sensors.gps == .degraded) lane_confidence = @max(0.0, lane_confidence - 0.08);
+    if (step.driver_override) lane_confidence = @max(0.0, lane_confidence - 0.05);
+
+    return .{
+        .frame_id = step.tick_ms / 50,
+        .scene_tag = step.note,
+        .width = width,
+        .height = height,
+        .lane_confidence = lane_confidence,
+        .lead_distance_m = @max(6.0, (step.speed_mps * 2.4) + 12.0 + ((plan.target_speed_mps - step.speed_mps) * 1.5)),
+        .exposure_ratio = exposure_ratio,
+    };
+}
+
+fn buildSpeedPacket(step: VirtualStep, plan: controller.PlannerOutput, sensors: SensorAssessment) CanPacket {
+    var payload = [_]u8{0} ** 8;
+    writeU16Le(payload[0..2], saturatingCastU16(step.speed_mps * 100.0));
+    writeU16Le(payload[2..4], saturatingCastU16(plan.target_speed_mps * 100.0));
+    payload[4] = @intFromEnum(sensors.can);
+    payload[5] = step.gps_satellites;
+    payload[6] = boolToByte(step.driver_override);
+    payload[7] = if (step.note.len > 0) step.note[0] else 0;
+
+    return .{
+        .bus = 0,
+        .address = 0x1A0,
+        .label = "speedState",
+        .payload = payload,
+    };
+}
+
+fn buildPathPacket(step: VirtualStep, plan: controller.PlannerOutput) CanPacket {
+    var payload = [_]u8{0} ** 8;
+    writeI16Le(payload[0..2], saturatingCastI16(plan.target_curvature * 1000.0));
+    writeI16Le(payload[2..4], saturatingCastI16(step.target_curvature * 1000.0));
+    writeU16Le(payload[4..6], saturatingCastU16(step.target_speed_mps * 100.0));
+    writeU16Le(payload[6..8], saturatingCastU16(plan.target_speed_mps * 100.0));
+
+    return .{
+        .bus = 0,
+        .address = 0x2B0,
+        .label = "pathPlan",
+        .payload = payload,
+    };
+}
+
+fn buildActuatorPacket(command: controller.ActuatorCommand) CanPacket {
+    var payload = [_]u8{0} ** 8;
+    writeI16Le(payload[0..2], saturatingCastI16(command.accel_mps2 * 100.0));
+    writeU16Le(payload[2..4], saturatingCastU16(command.brake_percent * 10.0));
+    writeI16Le(payload[4..6], saturatingCastI16(command.steering_torque * 1000.0));
+    writeU16Le(payload[6..8], 0xA501);
+
+    return .{
+        .bus = 0,
+        .address = 0x30C,
+        .label = "actuatorCmd",
+        .payload = payload,
+    };
+}
+
+fn buildHealthPacket(step: VirtualStep, sensors: SensorAssessment) CanPacket {
+    var payload = [_]u8{0} ** 8;
+    payload[0] = @intFromEnum(sensors.can);
+    payload[1] = @intFromEnum(sensors.camera);
+    payload[2] = @intFromEnum(sensors.gps);
+    payload[3] = @min(step.camera_frames, 255);
+    payload[4] = @intCast(@min(step.camera_latency_ms, 255));
+    payload[5] = step.gps_satellites;
+    payload[6] = saturatingCastU8(step.gps_horizontal_error_m * 10.0);
+    payload[7] = boolToByte(step.driver_override);
+
+    return .{
+        .bus = 1,
+        .address = 0x7A0,
+        .label = "sensorHealth",
+        .payload = payload,
+    };
+}
+
+fn findPacket(playback: PlaybackArtifacts, label: []const u8) ?CanPacket {
+    for (playback.can_packets[0..playback.can_packet_count]) |packet| {
+        if (std.mem.eql(u8, packet.label, label)) return packet;
+    }
+    return null;
+}
+
+fn payloadHex(payload: [8]u8, buffer: *[16]u8) []const u8 {
+    buffer.* = std.fmt.bytesToHex(payload, .lower);
+    return buffer[0..];
+}
+
+fn writeU16Le(dst: []u8, value: u16) void {
+    dst[0] = @truncate(value);
+    dst[1] = @truncate(value >> 8);
+}
+
+fn writeI16Le(dst: []u8, value: i16) void {
+    const bits: u16 = @bitCast(value);
+    writeU16Le(dst, bits);
+}
+
+fn boolToByte(value: bool) u8 {
+    return if (value) 1 else 0;
+}
+
+fn clamp01(value: f32) f32 {
+    return @min(@as(f32, 1.0), @max(@as(f32, 0.0), value));
+}
+
+fn saturatingCastU16(value: f32) u16 {
+    if (value <= 0.0) return 0;
+    if (value >= 65535.0) return 65535;
+    return @intFromFloat(value);
+}
+
+fn saturatingCastU8(value: f32) u8 {
+    if (value <= 0.0) return 0;
+    if (value >= 255.0) return 255;
+    return @intFromFloat(value);
+}
+
+fn saturatingCastI16(value: f32) i16 {
+    if (value <= -32768.0) return -32768;
+    if (value >= 32767.0) return 32767;
+    return @intFromFloat(value);
+}
+
 fn parseStep(line: []const u8, format: ScenarioFormat) !VirtualStep {
     return switch (format) {
         .legacy => try parseLegacyStep(line),
@@ -656,4 +975,22 @@ test "derived planner output applies sensor guardrails" {
 
     try std.testing.expect(plan.target_speed_mps < step.target_speed_mps);
     try std.testing.expect(plan.target_curvature < step.target_curvature);
+}
+
+test "can failure suppresses payload playback packets" {
+    var state = try initSimulationState();
+    const result = try simulateStep(&state, builtin_steps[5]);
+
+    try std.testing.expectEqual(@as(usize, 0), result.playback.can_packet_count);
+}
+
+test "camera degradation lowers playback frame fidelity" {
+    const step = builtin_steps[3];
+    const sensors = assessStep(step);
+    const plan = derivePlannerOutput(step, sensors);
+    const command = controller.computeCommand(plan, step.speed_mps);
+    const playback = derivePlayback(step, plan, command, sensors);
+
+    try std.testing.expectEqual(@as(u16, 1280), playback.camera_frame.width);
+    try std.testing.expect(playback.camera_frame.lane_confidence <= 0.48);
 }

@@ -88,6 +88,22 @@
     "overview": "openpilot-zig\nSource fork: https://github.com/stussysenik/openpilot\nProfile: desktop\nSafety mode: observer\nSubsystems: 9 total, 1 scaffolded, 5 active\nServices: 8 defined, 4 critical, 7 ready, 1 degraded, 9 events\n\nSubsystem inventory\n- common: common -> src/openpilot/common [scaffolded] (foundation)\n- cereal: cereal -> src/openpilot/cereal [in-progress] (foundation)\n- system/manager: system/manager -> src/openpilot/system/manager.zig [in-progress] (runtime)\n- system/hardware: system/hardware -> src/openpilot/system/hardware/virtual.zig [in-progress] (runtime)\n- selfdrive/control: selfdrive/controls -> src/openpilot/selfdrive/controller.zig [in-progress] (vehicle)\n- selfdrive/location: selfdrive/locationd -> src/openpilot/selfdrive [planned] (vehicle)\n- selfdrive/model: selfdrive/modeld -> src/openpilot/selfdrive [planned] (vehicle)\n- selfdrive/monitoring: selfdrive/monitoring -> src/openpilot/selfdrive [planned] (safety)\n- tools/cli: tools -> src/openpilot/app.zig [in-progress] (tooling)"
   },
   "validation": {
+    "playback_summary": {
+      "degraded_camera_ticks": 1,
+      "failed_can_ticks": 1,
+      "max_exposure_ratio": 1.82,
+      "min_lane_confidence": 0.48,
+      "min_lead_distance_m": 18.0,
+      "notable_scenes": [
+        "camera-drop:camera-drop",
+        "can-fault:can-fault",
+        "gps-jitter:gps-jitter"
+      ],
+      "reduced_packet_ticks": 0,
+      "ticks": 8,
+      "total_can_packets": 28,
+      "zero_packet_ticks": 1
+    },
     "replay_summary": {
       "caution_ticks": 2,
       "guardrail_ticks": 3,

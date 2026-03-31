@@ -33,6 +33,7 @@ The initial rewrite foundation is in place:
 - the runtime now includes explicit service descriptors, health transitions, and a typed event bus
 - virtual hardware can now be simulated locally without a car, using Zig for execution, Common Lisp for scenarios, and Elixir for telemetry summaries
 - the simulator now models stream-level CAN traffic, camera frame delivery, and GPS quality instead of only boolean faults
+- the simulator now emits deterministic CAN packet payloads and camera frame metadata for playback inspection
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
 - the CLI can report rewrite inventory, service inventory, runtime health, event stream, and roadmap status
@@ -91,6 +92,8 @@ npm install
 npm run sim:export
 npm run sim:run
 npm run sim:telemetry
+npm run sim:playback
+npm run sim:playback-summary
 npm run runtime:launch-plan
 npm run runtime:launch
 npm run replay:run
@@ -137,6 +140,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [tools/scenarios/virtual_commute.csv](tools/scenarios/virtual_commute.csv): generated stream-level simulator scenario
 - [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub for runtime launch demos
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
+- [tools/elixir/playback_summary.exs](tools/elixir/playback_summary.exs): Elixir playback summarizer for packet and frame traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
 - [tools/elixir/doc_sync.exs](tools/elixir/doc_sync.exs): Elixir-generated ledger and hyperdata sync
 

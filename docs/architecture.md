@@ -45,6 +45,8 @@ The simulator has now moved one step closer to real hardware semantics:
 - camera health is derived from frame delivery and latency
 - GPS health is derived from satellite count and horizontal error
 - control guardrails clamp planner intent when stream quality drops
+- deterministic CAN payloads are emitted for speed, path, actuator, and sensor health
+- camera frame playback now carries scene tag, resolution, lane confidence, and exposure metadata
 
 ### 5. Simulator-First Control
 

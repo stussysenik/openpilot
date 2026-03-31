@@ -33,6 +33,11 @@ defmodule OpenpilotZig.DocSync do
         |> cmd!("zig", ["build", "run", "--", "simulate-trace", "tools/scenarios/virtual_commute.csv"])
         |> summarize_trace!(repo_root, "telemetry-trace.txt", "tools/elixir/telemetry_summary.exs")
         |> parse_summary(),
+      playback_summary:
+        repo_root
+        |> cmd!("zig", ["build", "run", "--", "playback-trace", "tools/scenarios/virtual_commute.csv"])
+        |> summarize_trace!(repo_root, "playback-trace.txt", "tools/elixir/playback_summary.exs")
+        |> parse_summary(),
       replay_summary:
         repo_root
         |> cmd!("zig", ["build", "run", "--", "replay-trace", "tools/scenarios/virtual_commute.csv"])
@@ -120,7 +125,7 @@ defmodule OpenpilotZig.DocSync do
     |> Enum.into(%{})
   end
 
-  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes"] do
+  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes", "notable_scenes"] do
     if value == "" do
       []
     else
@@ -185,6 +190,12 @@ defmodule OpenpilotZig.DocSync do
 
     ```text
     #{render_summary(assigns.validation.sim_telemetry)}
+    ```
+
+    ### Payload Playback
+
+    ```text
+    #{render_summary(assigns.validation.playback_summary)}
     ```
 
     ### Replay Summary

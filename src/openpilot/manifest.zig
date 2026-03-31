@@ -76,7 +76,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "runtime",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Virtual hardware abstraction now models simulator-first CAN traffic, camera frames, GPS quality, and recovery testing.",
+        .notes = "Virtual hardware abstraction now models simulator-first CAN traffic, packet playback, camera frame metadata, GPS quality, and recovery testing.",
         .depends_on = &.{"common"},
     },
     .{
@@ -126,7 +126,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "tooling",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Native Zig diagnostics now include launch planning, process demos, and generated documentation inputs.",
+        .notes = "Native Zig diagnostics now include launch planning, process demos, payload playback, and generated documentation inputs.",
         .depends_on = &.{ "common", "system/manager" },
     },
 };

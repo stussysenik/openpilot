@@ -81,6 +81,21 @@ peak_failed_services=3
 ticks=8
 ```
 
+### Payload Playback
+
+```text
+degraded_camera_ticks=1
+failed_can_ticks=1
+max_exposure_ratio=1.82
+min_lane_confidence=0.48
+min_lead_distance_m=18.0
+notable_scenes=camera-drop:camera-drop,can-fault:can-fault,gps-jitter:gps-jitter
+reduced_packet_ticks=0
+ticks=8
+total_can_packets=28
+zero_packet_ticks=1
+```
+
 ### Replay Summary
 
 ```text

@@ -13,7 +13,7 @@
 | `cereal` | message schemas and service definitions | `src/openpilot/cereal` |
 | `system/manager` | runtime supervision | `src/openpilot/system/manager.zig` |
 | `system/process` | child process launch hooks | `src/openpilot/system/process.zig` |
-| `system/hardware` | device abstractions and virtual stream-quality simulator | `src/openpilot/system/hardware/virtual.zig` |
+| `system/hardware` | device abstractions, stream-quality simulator, and packet/frame playback | `src/openpilot/system/hardware/virtual.zig` |
 | `selfdrive/controls` | control logic | `src/openpilot/selfdrive/controller.zig` |
 | `selfdrive/locationd` | localization | `src/openpilot/selfdrive` |
 | `selfdrive/modeld` | model inference | `src/openpilot/selfdrive` |
