@@ -1,0 +1,77 @@
+const std = @import("std");
+const manifest = @import("manifest.zig");
+const config = @import("common/config.zig");
+const service = @import("common/service.zig");
+const manager = @import("system/manager.zig");
+
+pub fn run(args: []const []const u8) !void {
+    const command = if (args.len > 1) args[1] else "overview";
+    const stdout = std.fs.File.stdout().deprecatedWriter();
+    const stderr = std.fs.File.stderr().deprecatedWriter();
+
+    if (std.mem.eql(u8, command, "overview")) {
+        try renderOverview(stdout);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "services")) {
+        try renderServices(stdout);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "roadmap")) {
+        try renderRoadmap(stdout);
+        return;
+    }
+
+    if (std.mem.eql(u8, command, "help")) {
+        try renderHelp(stdout);
+        return;
+    }
+
+    try stderr.print("unknown command: {s}\n\n", .{command});
+    try renderHelp(stderr);
+    return error.UnknownCommand;
+}
+
+fn renderOverview(writer: anytype) !void {
+    const defaults = config.RewriteConfig.defaults(.desktop);
+    const summary = manifest.summary();
+    const runtime = manager.snapshot();
+
+    try writer.print("openpilot-zig\n", .{});
+    try writer.print("Source fork: https://github.com/stussysenik/openpilot\n", .{});
+    try writer.print("Profile: {s}\n", .{defaults.profile.label()});
+    try writer.print("Safety mode: {s}\n", .{defaults.safety_mode.label()});
+    try writer.print("Subsystems: {d} total, {d} scaffolded, {d} active\n", .{
+        summary.total,
+        summary.scaffolded,
+        summary.in_progress,
+    });
+    try writer.print("Services: {d} defined, {d} critical\n\n", .{
+        runtime.total_services,
+        runtime.critical_services,
+    });
+    try manifest.render(writer);
+}
+
+fn renderServices(writer: anytype) !void {
+    try writer.print("Runtime services\n", .{});
+    try manager.render(writer);
+    try writer.print("\nSource service inventory\n", .{});
+    try service.render(writer);
+}
+
+fn renderRoadmap(writer: anytype) !void {
+    try writer.print("Rewrite roadmap\n", .{});
+    try writer.print("1. Stabilize the shared runtime primitives in `common` and `cereal`.\n", .{});
+    try writer.print("2. Replace `system/manager` with a deterministic Zig supervisor.\n", .{});
+    try writer.print("3. Port the selfdrive control path behind simulator-first interfaces.\n", .{});
+    try writer.print("4. Introduce hardware bindings, CAN bridges, and safety validation.\n", .{});
+    try writer.print("5. Rebuild diagnostics, tooling, and release packaging around the Zig runtime.\n", .{});
+}
+
+fn renderHelp(writer: anytype) !void {
+    try writer.print("Usage: zig build run -- <command>\n", .{});
+    try writer.print("Commands: overview, services, roadmap, help\n", .{});
+}
