@@ -135,7 +135,7 @@ ticks=8
 ```text
 guardrail_ticks=3
 intervention_ticks=2
-live_source=zigRuntimeStream
+live_modes=simulator,runtime
 live_speed_default=4
 notable_notes=camera-drop,can-fault,driver-override,gps-jitter
 override_ticks=1
@@ -144,8 +144,12 @@ peak_failed_services=3
 peak_tick_bus_frames=14
 published_frames=70
 risk_states=caution,intervention,nominal
+runtime_fail_service_default=pandad
+runtime_live_source=runtimeDaemonSupervisor
+runtime_supervision_surface=true
 scenario_name=virtual_commute.csv
 schema_frames=48
+simulator_live_source=zigRuntimeStream
 streaming_operator_surface=true
 ticks=8
 ```
@@ -235,6 +239,7 @@ ticks=8
 - `milestone/simulator-dashboard`
 - `milestone/simulator-dashboard-streaming`
 - `milestone/simulator-dashboard-runtime-stream`
+- `milestone/runtime-daemon-live-stream`
 
 ### All Tags
 
@@ -252,3 +257,4 @@ ticks=8
 - `milestone/simulator-dashboard`
 - `milestone/simulator-dashboard-streaming`
 - `milestone/simulator-dashboard-runtime-stream`
+- `milestone/runtime-daemon-live-stream`
