@@ -37,7 +37,7 @@ The initial rewrite foundation is in place:
 - `cereal` now defines shared playback schemas for `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState`
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
-- Bun now serves a local simulator dashboard for snapshot inspection, live streaming replay, risk state, and per-service message inspection
+- Bun now serves a local simulator dashboard for snapshot inspection, Zig runtime SSE streaming, risk state, and per-service message inspection
 - the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
@@ -98,6 +98,7 @@ zig build run -- message-bus
 zig build run -- message-bus-trace
 zig build run -- replay
 zig build run -- replay-trace
+zig build run -- dashboard-live-sse tools/scenarios/virtual_commute.csv 4
 zig build run -- roadmap
 bun install
 bun run sim:export

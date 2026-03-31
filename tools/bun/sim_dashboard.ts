@@ -284,6 +284,7 @@ function renderSummary(data: DashboardData): string {
     `risk_states=${riskStates.join(",")}`,
     `notable_notes=${notableNotes.join(",")}`,
     `streaming_operator_surface=true`,
+    `live_source=zigRuntimeStream`,
     `live_speed_default=${round(defaultLiveSpeed, 1)}`,
   ];
 
@@ -436,77 +437,6 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   });
 }
 
-function encodeSse(event: string, data: unknown): Uint8Array {
-  return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-}
-
-function liveDelayMs(ticks: TickView[], index: number, speed: number): number {
-  const current = ticks[index];
-  const next = ticks[index + 1];
-  if (!current || !next) return 140;
-  const tickDelta = Math.max(next.tickMs - current.tickMs, 1);
-  return Math.max(Math.round(tickDelta / speed), 90);
-}
-
-function liveResponse(data: DashboardData, speed: number): Response {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let closed = false;
-
-  const stream = new ReadableStream({
-    start(controller) {
-      const send = (event: string, payload: unknown) => {
-        if (!closed) controller.enqueue(encodeSse(event, payload));
-      };
-
-      send("reset", {
-        scenarioName: data.scenarioName,
-        scenarioPath: data.scenarioPath,
-        totalTicks: data.ticks.length,
-        speed,
-      });
-
-      let index = 0;
-      const emitNext = () => {
-        if (closed) return;
-
-        if (index >= data.ticks.length) {
-          send("complete", {
-            scenarioName: data.scenarioName,
-            totalTicks: data.ticks.length,
-            publishedFrames: data.busSummary.last_sequence ?? 0,
-          });
-          closed = true;
-          controller.close();
-          return;
-        }
-
-        send("tick", {
-          index,
-          totalTicks: data.ticks.length,
-          tick: data.ticks[index],
-        });
-
-        timer = setTimeout(emitNext, liveDelayMs(data.ticks, index, speed));
-        index += 1;
-      };
-
-      emitNext();
-    },
-    cancel() {
-      closed = true;
-      if (timer !== null) clearTimeout(timer);
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      "cache-control": "no-cache, no-transform",
-      "content-type": "text/event-stream; charset=utf-8",
-      connection: "keep-alive",
-    },
-  });
-}
-
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(usage());
@@ -544,7 +474,35 @@ const server = Bun.serve({
       const speed = Number.isFinite(requestedSpeed) && requestedSpeed > 0
         ? requestedSpeed
         : defaultLiveSpeed;
-      return liveResponse(dashboardData, speed);
+      const proc = Bun.spawn([
+        "zig",
+        "build",
+        "run",
+        "--",
+        "dashboard-live-sse",
+        scenarioPath,
+        `${speed}`,
+      ], {
+        cwd: repoRoot,
+        stdout: "pipe",
+        stderr: "ignore",
+      });
+
+      request.signal.addEventListener("abort", () => {
+        proc.kill();
+      }, { once: true });
+
+      if (!proc.stdout) {
+        return new Response("runtime stream unavailable", { status: 500 });
+      }
+
+      return new Response(proc.stdout, {
+        headers: {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          connection: "keep-alive",
+        },
+      });
     }
 
     if (url.pathname === "/api/refresh" && request.method === "POST") {

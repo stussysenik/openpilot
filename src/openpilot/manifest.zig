@@ -126,7 +126,7 @@ pub const subsystems = [_]Subsystem{
         .phase = "tooling",
         .status = .in_progress,
         .priority = 2,
-        .notes = "Native Zig diagnostics now include launch planning, process demos, payload playback, schema inspection, runtime message-bus inspection, and simulator dashboard inputs consumed by Bun snapshot and live dashboard summaries.",
+        .notes = "Native Zig diagnostics now include launch planning, process demos, payload playback, schema inspection, runtime message-bus inspection, and simulator dashboard inputs consumed by Bun snapshot views and a Zig runtime live feed.",
         .depends_on = &.{ "common", "system/manager" },
     },
 };

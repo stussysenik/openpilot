@@ -135,6 +135,7 @@ ticks=8
 ```text
 guardrail_ticks=3
 intervention_ticks=2
+live_source=zigRuntimeStream
 live_speed_default=4
 notable_notes=camera-drop,can-fault,driver-override,gps-jitter
 override_ticks=1

@@ -12,7 +12,7 @@
 - turn the current short-lived launch demo into persistent supervision with restart loops
 - persist service health states and restart policy decisions
 - bridge the current typed message bus and playback schemas to source-compatible messaging boundaries
-- bridge the current streaming operator surface from replay-driven SSE into persistent supervision and runtime transport boundaries
+- bridge the current Zig runtime SSE operator surface into persistent supervision and runtime transport boundaries
 
 ## Phase 3: Control Path
 
