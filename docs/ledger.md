@@ -175,6 +175,7 @@ ticks=8
 - `milestone/control-replay`
 - `milestone/runtime-process-hooks`
 - `milestone/virtual-sensor-streams`
+- `milestone/virtual-payload-playback`
 
 ### All Tags
 
@@ -186,3 +187,4 @@ ticks=8
 - `milestone/control-replay`
 - `milestone/runtime-process-hooks`
 - `milestone/virtual-sensor-streams`
+- `milestone/virtual-payload-playback`

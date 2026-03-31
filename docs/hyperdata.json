@@ -69,7 +69,8 @@
       "milestone/virtual-hardware",
       "milestone/control-replay",
       "milestone/runtime-process-hooks",
-      "milestone/virtual-sensor-streams"
+      "milestone/virtual-sensor-streams",
+      "milestone/virtual-payload-playback"
     ],
     "branch": "main",
     "milestone_tags": [
@@ -80,7 +81,8 @@
       "milestone/virtual-hardware",
       "milestone/control-replay",
       "milestone/runtime-process-hooks",
-      "milestone/virtual-sensor-streams"
+      "milestone/virtual-sensor-streams",
+      "milestone/virtual-payload-playback"
     ]
   },
   "runtime": {
