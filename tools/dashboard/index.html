@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>openpilot-zig Simulator Dashboard</title>
+    <link rel="stylesheet" href="/dashboard.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Simulator Console</p>
+          <h1>openpilot-zig runtime dashboard</h1>
+          <p class="hero-copy">
+            Scenario ticks, service traffic, and control state rendered from the shared runtime
+            message bus.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button id="play-button" class="play-button" type="button">Play Timeline</button>
+          <button id="refresh-button" class="refresh-button" type="button">Refresh Snapshot</button>
+        </div>
+      </header>
+
+      <section id="summary-grid" class="summary-grid" aria-live="polite"></section>
+
+      <section class="layout-grid">
+        <aside class="timeline-panel">
+          <div class="section-heading">
+            <p class="eyebrow">Timeline</p>
+            <h2>Scenario ticks</h2>
+          </div>
+          <div id="timeline-list" class="timeline-list"></div>
+        </aside>
+
+        <main class="detail-panel">
+          <div class="section-heading">
+            <p class="eyebrow">Tick Detail</p>
+            <h2 id="detail-title">Loading</h2>
+          </div>
+          <div id="detail-overview" class="detail-overview"></div>
+          <div class="section-heading compact">
+            <p class="eyebrow">Service Frames</p>
+            <h3>Latest bus state for this tick</h3>
+          </div>
+          <div id="service-grid" class="service-grid"></div>
+        </main>
+      </section>
+    </div>
+
+    <script type="module" src="/dashboard.js"></script>
+  </body>
+</html>

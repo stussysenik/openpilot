@@ -37,9 +37,11 @@ The initial rewrite foundation is in place:
 - `cereal` now defines shared playback schemas for `carState`, `controlsState`, `deviceState`, `livePose`, `modelV2`, and `roadCameraState`
 - the simulator now emits deterministic encoded CAN frames and schema-level camera metadata for playback inspection
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
+- Bun now serves a local simulator dashboard for tick timelines, risk state, and per-service message inspection
+- the generated ledger and hyperdata now summarize the Bun dashboard snapshot alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
-- the CLI can report rewrite inventory, service inventory, runtime health, event streams, message buses, payload schemas, and roadmap status
+- the CLI and Bun tooling can report rewrite inventory, service inventory, runtime health, event streams, message buses, payload schemas, dashboard snapshots, and roadmap status
 - semantic-release and conventional commit tooling are configured for `main`
 - progress is tracked in [progress.md](progress.md)
 
@@ -107,6 +109,9 @@ bun run sim:schema
 bun run sim:schema-summary
 bun run sim:bus
 bun run sim:bus-summary
+bun run sim:dashboard
+bun run sim:dashboard:snapshot
+bun run sim:dashboard:summary
 bun run runtime:launch-plan
 bun run runtime:launch
 bun run replay:run
@@ -137,7 +142,7 @@ Release automation lives in:
 The repository now maintains generated runtime metadata alongside hand-written docs:
 
 - `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
-- the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, validation summaries, recent commits, and milestone tags
+- the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard snapshot summaries, validation summaries, recent commits, and milestone tags
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
 
 ## Documentation
@@ -157,6 +162,10 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [tools/elixir/message_bus_summary.exs](tools/elixir/message_bus_summary.exs): Elixir runtime message-bus summarizer for simulator service traffic
 - [tools/elixir/schema_summary.exs](tools/elixir/schema_summary.exs): Elixir playback schema summarizer for source-shaped message traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
+- [tools/bun/sim_dashboard.ts](tools/bun/sim_dashboard.ts): Bun server and snapshot exporter for the simulator operator dashboard
+- [tools/dashboard/index.html](tools/dashboard/index.html): dashboard shell for scenario, risk, and message-bus inspection
+- [tools/dashboard/dashboard.js](tools/dashboard/dashboard.js): dashboard client for tick selection and runtime message inspection
+- [tools/dashboard/dashboard.css](tools/dashboard/dashboard.css): dashboard visual system for the simulator operator surface
 - [tools/elixir/doc_sync.exs](tools/elixir/doc_sync.exs): Elixir-generated ledger and hyperdata sync
 
 ## Source Reference

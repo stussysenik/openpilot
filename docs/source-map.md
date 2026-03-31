@@ -18,7 +18,7 @@
 | `selfdrive/locationd` | localization | `src/openpilot/selfdrive` |
 | `selfdrive/modeld` | model inference | `src/openpilot/selfdrive` |
 | `selfdrive/monitoring` | driver monitoring | `src/openpilot/selfdrive` |
-| `tools` | developer tooling | `src/openpilot/app.zig` |
+| `tools` | developer tooling, summaries, simulator dashboard, and generated dashboard metadata | `src/openpilot/app.zig` |
 
 ## Porting Rule
 

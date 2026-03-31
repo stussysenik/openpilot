@@ -130,6 +130,23 @@ override_ticks=1
 ticks=8
 ```
 
+### Dashboard Snapshot
+
+```text
+guardrail_ticks=3
+intervention_ticks=2
+notable_notes=camera-drop,can-fault,driver-override,gps-jitter
+override_ticks=1
+peak_degraded_services=4
+peak_failed_services=3
+peak_tick_bus_frames=14
+published_frames=70
+risk_states=caution,intervention,nominal
+scenario_name=virtual_commute.csv
+schema_frames=48
+ticks=8
+```
+
 ### Replay Summary
 
 ```text

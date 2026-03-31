@@ -1,0 +1,207 @@
+const state = {
+  data: null,
+  selectedTick: 0,
+  playing: false,
+};
+
+const summaryGrid = document.querySelector("#summary-grid");
+const timelineList = document.querySelector("#timeline-list");
+const detailTitle = document.querySelector("#detail-title");
+const detailOverview = document.querySelector("#detail-overview");
+const serviceGrid = document.querySelector("#service-grid");
+const refreshButton = document.querySelector("#refresh-button");
+const playButton = document.querySelector("#play-button");
+
+let playTimer = null;
+
+const compactNumber = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 2,
+});
+
+refreshButton.addEventListener("click", async () => {
+  refreshButton.disabled = true;
+  refreshButton.textContent = "Refreshing...";
+
+  try {
+    const response = await fetch("/api/refresh", { method: "POST" });
+    state.data = await response.json();
+    state.selectedTick = Math.min(state.selectedTick, state.data.ticks.length - 1);
+    render();
+  } finally {
+    refreshButton.disabled = false;
+    refreshButton.textContent = "Refresh Snapshot";
+  }
+});
+
+playButton.addEventListener("click", () => {
+  state.playing = !state.playing;
+  syncPlayback();
+});
+
+function chipClass(value) {
+  switch (value) {
+    case "nominal":
+      return "nominal";
+    case "caution":
+    case "degraded":
+      return "caution";
+    case "intervention":
+    case "failed":
+      return "intervention";
+    default:
+      return "meta";
+  }
+}
+
+function card(label, value, meta) {
+  return `
+    <article class="summary-card">
+      <p class="summary-label">${label}</p>
+      <p class="summary-value">${value}</p>
+      <p class="summary-meta">${meta}</p>
+    </article>
+  `;
+}
+
+function syncPlayback() {
+  if (state.playing) {
+    playButton.textContent = "Pause Timeline";
+
+    if (playTimer === null) {
+      playTimer = window.setInterval(() => {
+        if (!state.data || state.data.ticks.length === 0) return;
+        state.selectedTick = (state.selectedTick + 1) % state.data.ticks.length;
+        renderTimeline();
+        renderDetail();
+      }, 1000);
+    }
+
+    return;
+  }
+
+  playButton.textContent = "Play Timeline";
+
+  if (playTimer !== null) {
+    window.clearInterval(playTimer);
+    playTimer = null;
+  }
+}
+
+function metric(label, value, meta) {
+  return `
+    <article class="metric-card">
+      <p class="metric-label">${label}</p>
+      <p class="metric-value">${value}</p>
+      <p class="metric-meta">${meta}</p>
+    </article>
+  `;
+}
+
+function renderSummary() {
+  const { busSummary, schemaSummary, replaySummary, scenarioName, generatedAt } = state.data;
+  summaryGrid.innerHTML = [
+    card("Scenario", scenarioName, `snapshot ${new Date(generatedAt).toLocaleString()}`),
+    card("Published Frames", compactNumber.format(busSummary.last_sequence), `${compactNumber.format(busSummary.schema_frames)} schema, ${compactNumber.format(busSummary.lifecycle_frames)} lifecycle`),
+    card("Risk Ticks", compactNumber.format(replaySummary.intervention_ticks), `${compactNumber.format(replaySummary.caution_ticks)} caution, ${compactNumber.format(replaySummary.nominal_ticks)} nominal`),
+    card("Guardrails", compactNumber.format(schemaSummary.guardrail_ticks), `${compactNumber.format(schemaSummary.failed_device_ticks)} failed-device ticks`),
+  ].join("");
+}
+
+function renderTimeline() {
+  timelineList.innerHTML = state.data.ticks
+    .map((tick, index) => {
+      const pressed = index === state.selectedTick;
+      return `
+        <button class="tick-card" data-index="${index}" aria-pressed="${pressed}">
+          <div class="tick-topline">
+            <span class="tick-title">t+${tick.tickMs} ms</span>
+            <span class="chip ${chipClass(tick.risk)}">${tick.risk}</span>
+          </div>
+          <p class="tick-note">${tick.note}</p>
+          <div class="chip-row">
+            <span class="chip ${chipClass(tick.canState)}">can ${tick.canState}</span>
+            <span class="chip ${chipClass(tick.cameraState)}">camera ${tick.cameraState}</span>
+            <span class="chip ${chipClass(tick.gpsState)}">gps ${tick.gpsState}</span>
+            <span class="chip meta">${tick.busFrameCount} frames</span>
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+
+  timelineList.querySelectorAll(".tick-card").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.selectedTick = Number(button.dataset.index);
+      renderTimeline();
+      renderDetail();
+    });
+  });
+}
+
+function renderDetail() {
+  const tick = state.data.ticks[state.selectedTick];
+  detailTitle.textContent = `Tick ${tick.tickMs} ms · ${tick.note}`;
+
+  detailOverview.innerHTML = [
+    metric(
+      "Speed Plan",
+      `${compactNumber.format(tick.requestedSpeedMps)} → ${compactNumber.format(tick.effectiveSpeedMps)} m/s`,
+      `accel ${compactNumber.format(tick.accelMps2)} · brake ${compactNumber.format(tick.brakePercent)}%`,
+    ),
+    metric(
+      "Perception",
+      `${compactNumber.format(tick.laneConfidence)} lane`,
+      `${compactNumber.format(tick.leadDistanceM)} m lead · ${tick.cameraWidth}x${tick.cameraHeight}`,
+    ),
+    metric(
+      "Runtime",
+      `${compactNumber.format(tick.busFrameCount)} bus frames`,
+      `${compactNumber.format(tick.degradedServices)} degraded · ${compactNumber.format(tick.failedServices)} failed`,
+    ),
+    metric(
+      "Sensors",
+      `${tick.canState} / ${tick.cameraState} / ${tick.gpsState}`,
+      `${tick.guardrail ? "guardrail active" : "guardrail idle"} · ${tick.override ? "override active" : "override idle"}`,
+    ),
+    metric(
+      "Steering",
+      `${compactNumber.format(tick.steeringTorque)} torque`,
+      `${compactNumber.format(tick.requestedSpeedMps - tick.effectiveSpeedMps)} m/s delta`,
+    ),
+    metric(
+      "State",
+      tick.risk,
+      `${tick.override ? "driver override active" : "driver override inactive"} · ${tick.guardrail ? "guardrail active" : "guardrail idle"}`,
+    ),
+  ].join("");
+
+  serviceGrid.innerHTML = tick.serviceFrames
+    .map((frame) => {
+      return `
+        <article class="service-card">
+          <div class="service-topline">
+            <p class="service-name">${frame.serviceId}</p>
+            <span class="chip ${chipClass(frame.state)}">${frame.state}</span>
+          </div>
+          <p class="service-topic">${frame.topic} · seq ${frame.sequence} · ${frame.payloadKind}</p>
+          <div class="payload-block">${frame.payloadSummary}</div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function render() {
+  renderSummary();
+  renderTimeline();
+  renderDetail();
+  syncPlayback();
+}
+
+async function boot() {
+  const response = await fetch("/api/dashboard");
+  state.data = await response.json();
+  render();
+}
+
+boot();

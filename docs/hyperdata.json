@@ -94,6 +94,29 @@
     "overview": "openpilot-zig\nSource fork: https://github.com/stussysenik/openpilot\nProfile: desktop\nSafety mode: observer\nSubsystems: 9 total, 1 scaffolded, 5 active\nServices: 8 defined, 4 critical, 7 ready, 1 degraded, 9 events\n\nSubsystem inventory\n- common: common -> src/openpilot/common [scaffolded] (foundation)\n- cereal: cereal -> src/openpilot/cereal [in-progress] (foundation)\n- system/manager: system/manager -> src/openpilot/system/manager.zig [in-progress] (runtime)\n- system/hardware: system/hardware -> src/openpilot/system/hardware/virtual.zig [in-progress] (runtime)\n- selfdrive/control: selfdrive/controls -> src/openpilot/selfdrive/controller.zig [in-progress] (vehicle)\n- selfdrive/location: selfdrive/locationd -> src/openpilot/selfdrive [planned] (vehicle)\n- selfdrive/model: selfdrive/modeld -> src/openpilot/selfdrive [planned] (vehicle)\n- selfdrive/monitoring: selfdrive/monitoring -> src/openpilot/selfdrive [planned] (safety)\n- tools/cli: tools -> src/openpilot/app.zig [in-progress] (tooling)"
   },
   "validation": {
+    "dashboard_summary": {
+      "guardrail_ticks": 3,
+      "intervention_ticks": 2,
+      "notable_notes": [
+        "camera-drop",
+        "can-fault",
+        "driver-override",
+        "gps-jitter"
+      ],
+      "override_ticks": 1,
+      "peak_degraded_services": 4,
+      "peak_failed_services": 3,
+      "peak_tick_bus_frames": 14,
+      "published_frames": 70,
+      "risk_states": [
+        "caution",
+        "intervention",
+        "nominal"
+      ],
+      "scenario_name": "virtual_commute.csv",
+      "schema_frames": 48,
+      "ticks": 8
+    },
     "message_bus_summary": {
       "car_state_frames": 11,
       "controls_state_frames": 12,

@@ -48,6 +48,9 @@ defmodule OpenpilotZig.DocSync do
         |> cmd!("zig", ["build", "run", "--", "playback-schema-trace", "tools/scenarios/virtual_commute.csv"])
         |> summarize_trace!(repo_root, "schema-trace.txt", "tools/elixir/schema_summary.exs")
         |> parse_summary(),
+      dashboard_summary:
+        cmd!(repo_root, "bun", ["tools/bun/sim_dashboard.ts", "--summary", "tools/scenarios/virtual_commute.csv"])
+        |> parse_summary(),
       replay_summary:
         repo_root
         |> cmd!("zig", ["build", "run", "--", "replay-trace", "tools/scenarios/virtual_commute.csv"])
@@ -135,7 +138,7 @@ defmodule OpenpilotZig.DocSync do
     |> Enum.into(%{})
   end
 
-  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes", "notable_scenes", "services"] do
+  defp parse_value(key, value) when key in ["anomaly_notes", "notable_notes", "notable_scenes", "risk_states", "services"] do
     if value == "" do
       []
     else
@@ -218,6 +221,12 @@ defmodule OpenpilotZig.DocSync do
 
     ```text
     #{render_summary(assigns.validation.schema_summary)}
+    ```
+
+    ### Dashboard Snapshot
+
+    ```text
+    #{render_summary(assigns.validation.dashboard_summary)}
     ```
 
     ### Replay Summary

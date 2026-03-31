@@ -24,6 +24,7 @@ Last updated: 2026-04-01
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
 | `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, payload playback, schema inspection, runtime message-bus inspection, and simulation commands |
+| `tools/bun` | in-progress | simulator dashboard server, summary exporter, and snapshot view now render ticks, risks, and per-service message traffic |
 | `tools/elixir` | in-progress | simulator, message-bus, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies |
 | `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
 
@@ -41,9 +42,9 @@ Last updated: 2026-04-01
 
 1. Expand the launch demo from short-lived child processes into long-running supervised daemons.
 2. Bridge the current runtime message bus from in-process simulation into source-compatible transport boundaries.
-3. Expand the replay runner from scalar commands into planner and actuator state models.
-4. Add a richer simulator operator surface on top of the message bus so scenarios become easier to inspect than raw terminal traces.
-5. Keep generated ledger and hyperdata outputs in sync with every runtime milestone.
+3. Lift the new dashboard from snapshot-style inspection to a streaming runtime feed.
+4. Expand the replay runner from scalar commands into planner and actuator state models.
+5. Keep generated ledger and hyperdata outputs in sync with every runtime milestone, including dashboard snapshots.
 
 ## Decisions
 

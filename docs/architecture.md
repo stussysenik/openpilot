@@ -85,3 +85,4 @@ That now includes generated outputs as well:
 - `docs/hyperdata.json` for machine-readable repository metadata
 - `tools/elixir/doc_sync.exs` as the single command that refreshes both
 - Bun as the default script runner for validation, release automation, and generated-doc sync
+- `tools/bun/sim_dashboard.ts` and `tools/dashboard/` as the current operator surface over simulator ticks and runtime bus traffic, with summary output folded back into the generated ledger

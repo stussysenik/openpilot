@@ -24,6 +24,8 @@ Preferred examples:
 zig build
 zig build test
 bun install
+bun run sim:dashboard:snapshot
+bun run sim:dashboard:summary
 bun run release:dry
 ```
 
