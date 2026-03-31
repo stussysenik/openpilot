@@ -59,7 +59,7 @@
       "docs/source-map.md"
     ]
   },
-  "generated_on": "2026-03-31",
+  "generated_on": "2026-04-01",
   "repository": {
     "all_tags": [
       "milestone/runtime-foundation",
@@ -92,6 +92,30 @@
     "overview": "openpilot-zig\nSource fork: https://github.com/stussysenik/openpilot\nProfile: desktop\nSafety mode: observer\nSubsystems: 9 total, 1 scaffolded, 5 active\nServices: 8 defined, 4 critical, 7 ready, 1 degraded, 9 events\n\nSubsystem inventory\n- common: common -> src/openpilot/common [scaffolded] (foundation)\n- cereal: cereal -> src/openpilot/cereal [in-progress] (foundation)\n- system/manager: system/manager -> src/openpilot/system/manager.zig [in-progress] (runtime)\n- system/hardware: system/hardware -> src/openpilot/system/hardware/virtual.zig [in-progress] (runtime)\n- selfdrive/control: selfdrive/controls -> src/openpilot/selfdrive/controller.zig [in-progress] (vehicle)\n- selfdrive/location: selfdrive/locationd -> src/openpilot/selfdrive [planned] (vehicle)\n- selfdrive/model: selfdrive/modeld -> src/openpilot/selfdrive [planned] (vehicle)\n- selfdrive/monitoring: selfdrive/monitoring -> src/openpilot/selfdrive [planned] (safety)\n- tools/cli: tools -> src/openpilot/app.zig [in-progress] (tooling)"
   },
   "validation": {
+    "message_bus_summary": {
+      "car_state_frames": 11,
+      "controls_state_frames": 12,
+      "degraded_frames": 10,
+      "device_state_frames": 13,
+      "failed_frames": 6,
+      "last_sequence": 70,
+      "lifecycle_frames": 22,
+      "live_pose_frames": 12,
+      "model_v2_frames": 11,
+      "retained_frames": 70,
+      "road_camera_state_frames": 8,
+      "schema_frames": 48,
+      "services": [
+        "camerad",
+        "locationd",
+        "logmessaged",
+        "manager",
+        "modeld",
+        "monitoringd",
+        "pandad",
+        "selfdrived"
+      ]
+    },
     "playback_summary": {
       "degraded_camera_ticks": 1,
       "failed_can_ticks": 1,

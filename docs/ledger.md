@@ -1,6 +1,6 @@
 # Ledger
 
-Generated on: 2026-03-31
+Generated on: 2026-04-01
 
 ## Table Of Contents
 
@@ -94,6 +94,24 @@ reduced_frame_ticks=0
 ticks=8
 total_can_frames=28
 zero_frame_ticks=1
+```
+
+### Runtime Message Bus
+
+```text
+car_state_frames=11
+controls_state_frames=12
+degraded_frames=10
+device_state_frames=13
+failed_frames=6
+last_sequence=70
+lifecycle_frames=22
+live_pose_frames=12
+model_v2_frames=11
+retained_frames=70
+road_camera_state_frames=8
+schema_frames=48
+services=camerad,locationd,logmessaged,manager,modeld,monitoringd,pandad,selfdrived
 ```
 
 ### Playback Schema
