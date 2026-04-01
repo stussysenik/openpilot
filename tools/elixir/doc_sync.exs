@@ -51,6 +51,9 @@ defmodule OpenpilotZig.DocSync do
       dashboard_summary:
         cmd!(repo_root, "bun", ["tools/bun/sim_dashboard.ts", "--summary", "tools/scenarios/virtual_commute.csv"])
         |> parse_summary(),
+      production_summary:
+        cmd!(repo_root, "bun", ["tools/bun/production_verify.ts", "tools/scenarios/virtual_commute.csv"])
+        |> parse_summary(),
       replay_summary:
         repo_root
         |> cmd!("zig", ["build", "run", "--", "replay-trace", "tools/scenarios/virtual_commute.csv"])
@@ -138,7 +141,7 @@ defmodule OpenpilotZig.DocSync do
     |> Enum.into(%{})
   end
 
-  defp parse_value(key, value) when key in ["anomaly_notes", "live_modes", "notable_notes", "notable_scenes", "risk_states", "runtime_live_topics", "services"] do
+  defp parse_value(key, value) when key in ["anomaly_notes", "live_modes", "notable_notes", "notable_scenes", "risk_states", "runtime_live_topics", "runtime_risk_states", "services"] do
     if value == "" do
       []
     else
@@ -177,8 +180,9 @@ defmodule OpenpilotZig.DocSync do
     2. [Runtime Overview](#runtime-overview)
     3. [Launch Plan](#launch-plan)
     4. [Validation Summaries](#validation-summaries)
-    5. [Documentation Headings](#documentation-headings)
-    6. [Tags](#tags)
+    5. [Production Verification](#production-verification)
+    6. [Documentation Headings](#documentation-headings)
+    7. [Tags](#tags)
 
     ## Repository State
 
@@ -233,6 +237,12 @@ defmodule OpenpilotZig.DocSync do
 
     ```text
     #{render_summary(assigns.validation.replay_summary)}
+    ```
+
+    ## Production Verification
+
+    ```text
+    #{render_summary(assigns.validation.production_summary)}
     ```
 
     ## Documentation Headings

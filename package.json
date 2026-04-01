@@ -29,13 +29,16 @@
     "sim:dashboard": "bun tools/bun/sim_dashboard.ts tools/scenarios/virtual_commute.csv",
     "sim:dashboard:snapshot": "bun tools/bun/sim_dashboard.ts --snapshot tools/scenarios/virtual_commute.csv",
     "sim:dashboard:summary": "bun tools/bun/sim_dashboard.ts --summary tools/scenarios/virtual_commute.csv",
+    "production:verify": "bun tools/bun/production_verify.ts tools/scenarios/virtual_commute.csv",
     "runtime:launch-plan": "zig build run -- launch-plan",
     "runtime:launch": "zig build run -- launch-demo",
     "runtime:live": "zig build run -- runtime-live-sse",
     "replay:run": "zig build run -- replay tools/scenarios/virtual_commute.csv",
     "replay:trace": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv",
     "replay:summary": "zig build run -- replay-trace tools/scenarios/virtual_commute.csv | elixir tools/elixir/replay_summary.exs",
-    "docs:sync": "elixir tools/elixir/doc_sync.exs"
+    "docs:sync": "elixir tools/elixir/doc_sync.exs",
+    "spec:list": "openspec list",
+    "spec:validate": "openspec validate --all --no-interactive"
   },
   "overrides": {
     "lodash-es": "4.17.21"

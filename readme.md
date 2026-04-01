@@ -11,9 +11,10 @@ This repository does not claim parity with openpilot yet. The current goal is na
 3. [Repository layout](#repository-layout)
 4. [Getting started](#getting-started)
 5. [Commit and release flow](#commit-and-release-flow)
-6. [Auto-documentation](#auto-documentation)
-7. [Documentation](#documentation)
-8. [Source reference](#source-reference)
+6. [OpenSpec Loop](#openspec-loop)
+7. [Auto-documentation](#auto-documentation)
+8. [Documentation](#documentation)
+9. [Source reference](#source-reference)
 
 ## Why This Exists
 
@@ -40,6 +41,7 @@ The initial rewrite foundation is in place:
 - the runtime now supports persistent supervised daemon stubs with restart and dependency-loss modeling through a dedicated Zig SSE stream
 - the runtime live path now ingests structured worker telemetry from supervised daemons and publishes typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads instead of lifecycle hints only
 - Bun now serves a local dashboard that can switch between simulator replay and runtime-daemon live modes for risk state, control metrics, and per-service message inspection
+- OpenSpec now tracks the production-readiness loop in-repo, and the repo exposes a local `production:verify` gate for the current simulator/runtime/operator baseline
 - the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
 - the control path now supports replay analysis with risk scoring and sensor guardrails on top of the virtual hardware loop
 - the runtime now includes process launch hooks and a supervised child-process demo for service startup
@@ -116,12 +118,15 @@ bun run sim:bus-summary
 bun run sim:dashboard
 bun run sim:dashboard:snapshot
 bun run sim:dashboard:summary
+bun run production:verify
 bun run runtime:launch-plan
 bun run runtime:launch
 bun run runtime:live
 bun run replay:run
 bun run replay:summary
 bun run docs:sync
+bun run spec:list
+bun run spec:validate
 bun run release:dry
 ```
 
@@ -142,12 +147,22 @@ Release automation lives in:
 - `release.config.cjs`
 - `commitlint.config.cjs`
 
+## OpenSpec Loop
+
+OpenSpec is now the canonical phase-planning loop for production readiness.
+
+- `openspec/config.yaml` carries repo-specific context and artifact rules
+- `openspec/changes/production-readiness-loop/` defines the active production-readiness phases, specs, design, and tasks
+- `bun run spec:list` and `bun run spec:validate` expose the workflow through Bun
+- `bun run production:verify` is the first execution gate from that plan, validating the current simulator/runtime/operator spine locally
+
 ## Auto-Documentation
 
 The repository now maintains generated runtime metadata alongside hand-written docs:
 
 - `bun run docs:sync` regenerates `docs/ledger.md` and `docs/hyperdata.json`
 - the generated ledger captures current runtime overview, launch plan, simulator message-bus summaries, dashboard capability summaries, validation summaries, recent commits, and milestone tags
+- the generated ledger now also captures the OpenSpec-driven production verification summary
 - dashboard metadata now records both simulator and runtime live modes, their stream sources, the runtime typed topics, and the default runtime failure injection target
 - the runtime daemon feed is still simulator-grade, but it now comes from worker process output rather than Zig-side placeholder metrics
 - `readme.md` and `progress.md` remain hand-curated, but the generated docs are meant to verify that those summaries still match repository state
@@ -161,6 +176,9 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [docs/hyperdata.json](docs/hyperdata.json): generated machine-readable repository snapshot
 - [docs/source-map.md](docs/source-map.md): source fork to Zig module mapping
 - [docs/roadmap.md](docs/roadmap.md): staged migration plan
+- [openspec/config.yaml](openspec/config.yaml): OpenSpec workflow configuration and repo context
+- [openspec/changes/production-readiness-loop/proposal.md](openspec/changes/production-readiness-loop/proposal.md): active production-readiness proposal
+- [openspec/changes/production-readiness-loop/tasks.md](openspec/changes/production-readiness-loop/tasks.md): phased execution checklist for production readiness
 - [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
 - [tools/scenarios/virtual_commute.csv](tools/scenarios/virtual_commute.csv): generated stream-level simulator scenario
 - [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub that now emits structured runtime telemetry for launch demos and daemon supervision
@@ -169,6 +187,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [tools/elixir/message_bus_summary.exs](tools/elixir/message_bus_summary.exs): Elixir runtime message-bus summarizer for simulator service traffic
 - [tools/elixir/schema_summary.exs](tools/elixir/schema_summary.exs): Elixir playback schema summarizer for source-shaped message traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
+- [tools/bun/production_verify.ts](tools/bun/production_verify.ts): Bun production-readiness verifier over simulator, runtime, and operator paths
 - [tools/bun/sim_dashboard.ts](tools/bun/sim_dashboard.ts): Bun server and snapshot exporter for simulator and runtime-daemon operator views
 - [tools/dashboard/index.html](tools/dashboard/index.html): dashboard shell for scenario, runtime, risk, and message-bus inspection
 - [tools/dashboard/dashboard.js](tools/dashboard/dashboard.js): dashboard client for tick selection and simulator/runtime live mode control

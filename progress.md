@@ -24,16 +24,17 @@ Last updated: 2026-04-01
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
 | `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, runtime daemon live SSE, payload playback, schema inspection, runtime message-bus inspection, and simulation commands |
-| `tools/bun` | in-progress | dashboard server, summary exporter, and operator view now switch between simulator replay and runtime-daemon live feeds while rendering risks, control metrics, and typed per-service traffic |
+| `tools/bun` | in-progress | dashboard server, summary exporter, operator view, and production verification loop now cover simulator replay and runtime-daemon live feeds while rendering risks, control metrics, and typed per-service traffic |
 | `tools/elixir` | in-progress | simulator, message-bus, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies, and the runtime stub now emits structured daemon telemetry |
 | `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
+| `openspec` | in-progress | OpenSpec now tracks the active production-readiness loop with proposal, design, specs, and execution tasks |
 
 ## Phase Tracker
 
 | Phase | Exit criteria | Status |
 | --- | --- | --- |
-| Foundation | build, test, docs, semantic-release, subsystem inventory | validated |
-| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream and payload modeling, and daemon supervision live views | in-progress |
+| Foundation | build, test, docs, semantic-release, subsystem inventory, and OpenSpec workflow bootstrap | validated |
+| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream and payload modeling, daemon supervision live views, and a local production verification gate | in-progress |
 | Vehicle control | planner inputs, controller outputs, replay tests | planned |
 | Hardware bridge | CAN, camera, sensor, watchdog integrations | planned |
 | Safety validation | simulator, log replay, hardware-in-loop checks | planned |
@@ -42,9 +43,9 @@ Last updated: 2026-04-01
 
 1. Replace the deterministic Elixir daemon telemetry with longer-lived workers that own richer per-service behavior and timing.
 2. Bridge the current runtime message bus from in-process simulation into source-compatible transport boundaries.
-3. Expand the replay runner from scalar commands into planner and actuator state models.
-4. Move scenario and runtime acceptance checks into repeatable validation scripts around the dashboard/live paths.
-5. Keep generated ledger and hyperdata outputs in sync with every runtime milestone, including dashboard capabilities.
+3. Replace the scripted simulator progression with a closed-loop vehicle model driven by prior controls.
+4. Move `bun run production:verify` into CI and release-facing validation.
+5. Keep generated ledger, hyperdata, and OpenSpec artifacts in sync with every runtime milestone.
 
 ## Decisions
 
@@ -53,3 +54,4 @@ Last updated: 2026-04-01
 - Commit history is expected to stay conventional-commit compliant so semantic-release can infer versions.
 - Bun is the default package manager and script runner for repository tooling.
 - Generated docs in `docs/ledger.md` and `docs/hyperdata.json` should be refreshed whenever runtime behavior or milestone tags change.
+- OpenSpec is now the canonical phase-planning loop for production readiness, while `readme.md` and `progress.md` remain the human-oriented overview.

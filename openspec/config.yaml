@@ -1,0 +1,20 @@
+schema: spec-driven
+
+context: |
+  Tech stack: Zig 0.15.2, Bun, Elixir, Common Lisp.
+  Domain: simulator-first rewrite of a fork of openpilot with a Zig-native runtime.
+  Release process: semantic-release on main with conventional commits.
+  Documentation contract: update readme.md, progress.md, docs/ledger.md, docs/hyperdata.json, and relevant docs/ pages with every milestone.
+  Quality bar: simulator-first workflows must be runnable locally without hardware.
+  Current operator surface: Bun dashboard over Zig simulator and runtime live SSE feeds.
+  Current runtime state: supervised daemon stubs publish worker-fed typed payloads, but production readiness still requires richer service workers, transport boundaries, closed-loop simulation, and acceptance automation.
+
+rules:
+  proposal:
+    - Keep the proposal concrete and biased toward production-readiness milestones.
+    - Include explicit phase ordering, non-goals, and validation criteria.
+  design:
+    - Call out runtime boundaries, transport contracts, and acceptance gates.
+  tasks:
+    - Break tasks into vertically executable slices that can be validated locally.
+    - Mark the next slice that should be implemented immediately.
