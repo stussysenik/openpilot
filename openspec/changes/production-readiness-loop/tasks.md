@@ -2,7 +2,7 @@
 
 - [x] 1.1 Create a local `production:verify` command that runs the current simulator/runtime/operator checks and fails on missing runtime contracts.
 - [x] 1.2 Surface the production verification summary in generated documentation and Bun scripts.
-- [ ] 1.3 Add CI wiring so the production verification loop becomes a required gate for release-facing changes.
+- [x] 1.3 Add CI wiring so the production verification loop becomes a required gate for release-facing changes.
 
 ## 2. Runtime Service Workers
 

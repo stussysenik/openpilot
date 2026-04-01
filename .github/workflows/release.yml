@@ -30,11 +30,19 @@ jobs:
         with:
           version: 0.15.2
 
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y elixir sbcl
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Validate OpenSpec change set
+        run: bun run spec:validate
+
       - name: Verify rewrite foundation
-        run: bun run test
+        run: bun run production:verify
 
       - name: Publish release
         env:

@@ -158,6 +158,7 @@ OpenSpec is now the canonical phase-planning loop for production readiness.
 - `bun run spec:list` and `bun run spec:validate` expose the workflow through Bun
 - `bun run production:verify` is the first execution gate from that plan, validating the current simulator/runtime/operator spine locally
 - `bun run ralph:loop` gives you a repeatable local iteration loop over the OpenSpec and runtime verification paths
+- `.github/workflows/ci.yml` and `.github/workflows/release.yml` now run the OpenSpec validation and production verification gate in GitHub Actions
 
 ## Auto-Documentation
 

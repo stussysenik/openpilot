@@ -34,7 +34,7 @@ Last updated: 2026-04-01
 | Phase | Exit criteria | Status |
 | --- | --- | --- |
 | Foundation | build, test, docs, semantic-release, subsystem inventory, and OpenSpec workflow bootstrap | validated |
-| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream and payload modeling, daemon supervision live views, and a local production verification gate | in-progress |
+| Runtime | service lifecycle, configuration, event publication, process launch hooks, virtual stream and payload modeling, daemon supervision live views, and local plus CI production verification gates | in-progress |
 | Vehicle control | planner inputs, controller outputs, replay tests | planned |
 | Hardware bridge | CAN, camera, sensor, watchdog integrations | planned |
 | Safety validation | simulator, log replay, hardware-in-loop checks | planned |
@@ -44,7 +44,7 @@ Last updated: 2026-04-01
 1. Finish runtime worker contract validation for failure, restart, and payload-shape coverage once the current Zig host linker issue is cleared.
 2. Bridge the current runtime message bus from in-process simulation into source-compatible transport boundaries.
 3. Replace the scripted simulator progression with a closed-loop vehicle model driven by prior controls.
-4. Move `bun run production:verify` into CI and release-facing validation.
+4. Refresh generated ledger and hyperdata after the current Zig host linker issue is cleared.
 5. Keep generated ledger, hyperdata, and OpenSpec artifacts in sync with every runtime milestone.
 
 ## Decisions
