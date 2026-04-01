@@ -196,3 +196,27 @@ test "persistent child can be spawned and stopped" {
         .Exited, .Signal, .Stopped, .Unknown => {},
     }
 }
+
+test "persistent child stdout line can be read from profiled worker" {
+    var child = try spawnPersistent(std.testing.allocator, .{
+        .argv = &.{
+            "elixir",
+            "tools/elixir/service_stub.exs",
+            "pandad",
+            "daemon",
+            "devices",
+            "tools/elixir/service_profiles.exs",
+        },
+        .mode_arg_index = 3,
+    }, null);
+    defer child.deinit(std.testing.allocator);
+
+    const line = (try child.readStdoutLine(std.testing.allocator, 4096)).?;
+    defer std.testing.allocator.free(line);
+
+    try std.testing.expect(std.mem.indexOf(u8, line, "\"kind\":\"telemetry\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, line, "\"service\":\"pandad\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, line, "can-safety-boundary") != null);
+
+    _ = try child.stop();
+}

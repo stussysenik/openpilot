@@ -1284,7 +1284,7 @@ test "demo runtime publishes startup and degradation events" {
 test "launch plan includes process-backed descriptors for startup services" {
     for (startup_plan) |entry| {
         const descriptor = service.descriptorFor(entry).?;
-        try std.testing.expect(descriptor.launch.argv.len >= 4);
+        try std.testing.expect(descriptor.launch.argv.len >= 6);
     }
 }
 
@@ -1300,6 +1300,7 @@ test "runtime daemon live stream emits reset tick and completion events" {
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"payloadKind\":\"carState\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"payloadKind\":\"controlsState\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"payloadKind\":\"modelV2\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "\"topic\":\"monitoringState\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"pandad daemon exited exited:17\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"pandad daemon restarted pid=") != null);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "\"guardrail\":true") != null);

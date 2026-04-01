@@ -83,7 +83,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{},
         .notes = "Owns process supervision and lifecycle management.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "manager", "ok", "bootstrap" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "manager", "ok", "bootstrap", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -98,7 +98,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{"manager"},
         .notes = "Central structured logging fan-out.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "logmessaged", "ok", "observability" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "logmessaged", "ok", "observability", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -113,7 +113,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{"manager"},
         .notes = "CAN interface and safety boundary with vehicle hardware.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "pandad", "ok", "devices" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "pandad", "ok", "devices", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -128,7 +128,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{"manager"},
         .notes = "Camera ingestion and frame publication.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "camerad", "ok", "devices" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "camerad", "ok", "devices", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -143,7 +143,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{ "manager", "pandad" },
         .notes = "Localization, pose estimation, and calibration.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "locationd", "ok", "localization" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "locationd", "ok", "localization", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -158,7 +158,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{ "manager", "camerad" },
         .notes = "Model inference pipeline for path and scene understanding.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "modeld", "ok", "perception" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "modeld", "ok", "perception", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -173,7 +173,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{ "manager", "camerad" },
         .notes = "Driver monitoring and watchdog behavior.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "monitoringd", "ok", "perception" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "monitoringd", "ok", "perception", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -188,7 +188,7 @@ pub const services = [_]ServiceDescriptor{
         .depends_on = &.{ "manager", "pandad", "locationd", "modeld", "monitoringd" },
         .notes = "High-level driving policy and actuator orchestration.",
         .launch = .{
-            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "selfdrived", "ok", "control" },
+            .argv = &.{ "elixir", "tools/elixir/service_stub.exs", "selfdrived", "ok", "control", "tools/elixir/service_profiles.exs" },
             .mode_arg_index = 3,
         },
     },
@@ -241,4 +241,5 @@ test "service descriptors expose launch metadata for process hooks" {
 
     try std.testing.expectEqualStrings("elixir", descriptor.launch.argv[0]);
     try std.testing.expectEqual(@as(?usize, 3), descriptor.launch.mode_arg_index);
+    try std.testing.expectEqualStrings("tools/elixir/service_profiles.exs", descriptor.launch.argv[5]);
 }

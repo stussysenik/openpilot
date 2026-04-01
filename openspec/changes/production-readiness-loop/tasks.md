@@ -6,8 +6,8 @@
 
 ## 2. Runtime Service Workers
 
-- [ ] 2.1 Replace the deterministic Elixir daemon stub telemetry with profile-driven long-lived service workers.
-- [ ] 2.2 Split worker behavior by service responsibility so `pandad`, `camerad`, `locationd`, `modeld`, and `selfdrived` own distinct runtime data paths.
+- [x] 2.1 Replace the deterministic Elixir daemon stub telemetry with profile-driven long-lived service workers.
+- [x] 2.2 Split worker behavior by service responsibility so `pandad`, `camerad`, `locationd`, `modeld`, and `selfdrived` own distinct runtime data paths.
 - [ ] 2.3 Add runtime worker contract tests for failure, restart, and payload-shape regressions.
 
 ## 3. Runtime Transport Boundaries

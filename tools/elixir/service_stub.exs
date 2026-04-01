@@ -1,169 +1,204 @@
 defmodule OpenpilotZig.ServiceStub do
-  @interval_ms 150
-  @daemon_fail_after_ticks 8
+  @default_profile_path Path.expand("service_profiles.exs", __DIR__)
 
   def main(args) do
     case args do
       [service_id, mode, phase] ->
-        emit(service_id, mode, phase)
+        emit(service_id, mode, phase, @default_profile_path)
+
+      [service_id, mode, phase, profile_path] ->
+        emit(service_id, mode, phase, profile_path)
 
       _ ->
         IO.puts(
           :stderr,
-          "usage: elixir tools/elixir/service_stub.exs <service_id> <ok|fail|daemon|daemon-fail> <phase>"
+          "usage: elixir tools/elixir/service_stub.exs <service_id> <ok|fail|daemon|daemon-fail> <phase> [profile_path]"
         )
 
         System.halt(64)
     end
   end
 
-  defp emit(service_id, "ok", phase) do
-    emit_line(json_line(frame_fields(service_id, "ok", phase, 0, "ready", "nominal")))
+  defp emit(service_id, mode, phase, profile_path) when is_binary(profile_path) do
+    profile = load_profile!(profile_path, service_id)
+
+    case mode do
+      "ok" ->
+        emit_line(json_line(frame_fields(service_id, "ok", phase, 0, "ready", "nominal", profile)))
+
+      "fail" ->
+        emit_line(
+          json_line(
+            frame_fields(service_id, "fail", phase, 0, "failed", "critical", profile) ++
+              terminal_fields("simulated-failure", 17)
+          )
+        )
+
+        IO.puts(:stderr, "simulated failure for #{service_id} in #{phase}")
+        System.halt(17)
+
+      "daemon" ->
+        daemon_loop(service_id, phase, profile, 0)
+
+      "daemon-fail" ->
+        daemon_fail_loop(service_id, phase, profile, 0)
+
+      _ ->
+        emit_invalid_mode(mode)
+    end
   end
 
-  defp emit(service_id, "fail", phase) do
-    emit_line(json_line(frame_fields(service_id, "fail", phase, 0, "failed", "critical") ++ terminal_fields("simulated-failure", 17)))
-    IO.puts(:stderr, "simulated failure for #{service_id} in #{phase}")
-    System.halt(17)
-  end
-
-  defp emit(service_id, "daemon", phase) do
-    daemon_loop(service_id, phase, 0)
-  end
-
-  defp emit(service_id, "daemon-fail", phase) do
-    daemon_fail_loop(service_id, phase, 0)
-  end
-
-  defp emit(_service_id, mode, _phase) do
+  defp emit_invalid_mode(mode) do
     IO.puts(:stderr, "unexpected mode #{mode}")
     System.halt(65)
   end
 
-  defp daemon_loop(service_id, phase, tick) do
-    emit_line(json_line(frame_fields(service_id, "daemon", phase, tick, "ready", health_for(service_id, phase, tick))))
-    Process.sleep(interval_ms(service_id, phase, tick))
-    daemon_loop(service_id, phase, tick + 1)
+  defp daemon_loop(service_id, phase, profile, tick) do
+    emit_line(
+      json_line(
+        frame_fields(service_id, "daemon", phase, tick, "ready", health_for(profile, tick), profile)
+      )
+    )
+
+    Process.sleep(interval_ms(profile, tick))
+    daemon_loop(service_id, phase, profile, tick + 1)
   end
 
-  defp daemon_fail_loop(service_id, phase, tick) when tick < @daemon_fail_after_ticks do
-    emit_line(json_line(frame_fields(service_id, "daemon-fail", phase, tick, "ready", health_for(service_id, phase, tick))))
-    Process.sleep(interval_ms(service_id, phase, tick))
-    daemon_fail_loop(service_id, phase, tick + 1)
+  defp daemon_fail_loop(service_id, phase, profile, tick) do
+    if tick < fail_tick(profile) do
+      emit_line(
+        json_line(
+          frame_fields(service_id, "daemon-fail", phase, tick, "ready", health_for(profile, tick), profile)
+        )
+      )
+
+      Process.sleep(interval_ms(profile, tick))
+      daemon_fail_loop(service_id, phase, profile, tick + 1)
+    else
+      fields =
+        frame_fields(service_id, "daemon-fail", phase, tick, "failed", "critical", profile) ++
+          terminal_fields("simulated-daemon-failure", 17)
+
+      emit_line(json_line(fields))
+      IO.puts(:stderr, "simulated daemon failure for #{service_id} in #{phase} at tick #{tick}")
+      System.halt(17)
+    end
   end
 
-  defp daemon_fail_loop(service_id, phase, tick) do
-    fields =
-      frame_fields(service_id, "daemon-fail", phase, tick, "failed", "critical") ++
-        terminal_fields("simulated-daemon-failure", 17)
-
-    emit_line(json_line(fields))
-    IO.puts(:stderr, "simulated daemon failure for #{service_id} in #{phase} at tick #{tick}")
-    System.halt(17)
-  end
-
-  defp frame_fields(service_id, mode, phase, tick, state, health) do
+  defp frame_fields(service_id, mode, phase, tick, state, health, profile) do
     [
       {"kind", "telemetry"},
       {"service", service_id},
       {"phase", phase},
       {"tick", tick},
-      {"scene_tag", scene_tag(service_id, phase, tick)},
+      {"scene_tag", scene_tag(service_id, phase, tick, profile)},
       {"mode", mode},
       {"state", state},
       {"health", health}
-    ] ++ service_fields(service_id, phase, tick)
+    ] ++ service_fields(service_id, phase, profile, tick)
   end
 
-  defp service_fields("pandad", phase, tick) do
-    base = seed("pandad", phase, tick)
+  defp service_fields("pandad", phase, profile, tick) do
+    cycle = profile_cycle(profile)
+    speed = sample_range(Map.fetch!(profile, :speed_mps), tick, cycle)
+    can_rx = sample_integer_range(Map.fetch!(profile, :can_frames), tick, cycle + 2)
+    can_tx = Kernel.max(0, can_rx - 24 - rem(tick * 7 + cycle, 19))
 
     [
-      {"speed_mps", float_value(4.0 + rem(base, 18) / 3.0)},
-      {"requested_speed_mps", float_value(6.0 + rem(base, 24) / 4.0)},
-      {"can_rx_frames", 120 + tick * 18 + rem(base, 7)},
-      {"can_tx_frames", 90 + tick * 12 + rem(base, 5)},
-      {"driver_override", bool_value(rem(base, 11) == 0)}
+      {"speed_mps", float_value(speed)},
+      {"requested_speed_mps", float_value(Kernel.min(sample_max(Map.fetch!(profile, :speed_mps)), speed + 2.5 + bounce_fraction(tick + 1, cycle) * 1.8))},
+      {"can_rx_frames", can_rx},
+      {"can_tx_frames", can_tx},
+      {"driver_override", bool_value(driver_override?(profile, tick, phase))}
     ]
   end
 
-  defp service_fields("camerad", phase, tick) do
-    base = seed("camerad", phase, tick)
-    width_height = camera_resolution(phase)
+  defp service_fields("camerad", _phase, profile, tick) do
+    cycle = profile_cycle(profile)
+    {width, height} = camera_resolution(profile)
+    fps = get_in(profile, [:camera, :fps]) || 0
+    exposure_us = sample_range(get_in(profile, [:camera, :exposure_us]), tick, cycle)
+    gain_db = sample_range(get_in(profile, [:camera, :gain_db]), tick + 1, cycle)
 
     [
-      {"camera_frames", 30 * (tick + 1) + rem(base, 9)},
-      {"camera_latency_ms", 14 + rem(base, 10)},
-      {"camera_width", elem(width_height, 0)},
-      {"camera_height", elem(width_height, 1)},
-      {"lane_confidence", float_value(0.58 + rem(base, 35) / 100.0)},
-      {"lead_distance_m", float_value(18.0 + rem(base, 80) / 5.0)},
-      {"exposure_ratio", float_value(0.72 + rem(base, 20) / 100.0)}
+      {"camera_frames", fps * (tick + 1) + rem(tick + cycle, 7)},
+      {"camera_latency_ms", Kernel.max(14, div(1000, Kernel.max(fps, 1)) + rem(tick + cycle, 8))},
+      {"camera_width", width},
+      {"camera_height", height},
+      {"lane_confidence", float_value(0.58 + bounce_fraction(tick + 1, cycle + 1) * 0.34)},
+      {"lead_distance_m", float_value(18.0 + bounce_fraction(tick + 2, cycle + 2) * 24.0)},
+      {"exposure_ratio", float_value(Kernel.max(0.45, Kernel.min(2.25, exposure_us / 10_000.0 + gain_db / 40.0)))}
     ]
   end
 
-  defp service_fields("locationd", phase, tick) do
-    base = seed("locationd", phase, tick)
+  defp service_fields("locationd", _phase, profile, tick) do
+    cycle = profile_cycle(profile)
+    hdop = sample_range(get_in(profile, [:gps, :hdop]), tick, cycle + 2)
 
     [
-      {"gps_satellites", 8 + rem(base, 6)},
-      {"gps_horizontal_error_m", float_value(0.9 + rem(base, 25) / 20.0)}
+      {"gps_satellites", sample_integer_range(get_in(profile, [:gps, :satellites]), tick, cycle)},
+      {"gps_horizontal_error_m", float_value(hdop * 0.95)}
     ]
   end
 
-  defp service_fields("modeld", phase, tick) do
-    base = seed("modeld", phase, tick)
+  defp service_fields("modeld", _phase, profile, tick) do
+    cycle = profile_cycle(profile)
+    requested_curvature = sample_signed_range(Map.fetch!(profile, :curvature), tick, cycle)
 
     [
-      {"requested_curvature", float_value((rem(base, 40) - 20) / 1000.0)},
-      {"effective_curvature", float_value((rem(base + 3, 36) - 18) / 1100.0)},
-      {"lane_confidence", float_value(0.63 + rem(base, 30) / 100.0)},
-      {"lead_distance_m", float_value(22.0 + rem(base, 90) / 6.0)}
+      {"requested_curvature", float_value(requested_curvature)},
+      {"effective_curvature", float_value(requested_curvature * 0.78)},
+      {"lane_confidence", float_value(0.61 + bounce_fraction(tick + 2, cycle + 1) * 0.31)},
+      {"lead_distance_m", float_value(22.0 + bounce_fraction(tick + 3, cycle + 2) * 20.0)}
     ]
   end
 
-  defp service_fields("selfdrived", phase, tick) do
-    base = seed("selfdrived", phase, tick)
+  defp service_fields("selfdrived", phase, profile, tick) do
+    cycle = profile_cycle(profile)
+    effective_speed = sample_range(Map.fetch!(profile, :speed_mps), tick, cycle)
+    brake_percent = sample_range(get_in(profile, [:brake, :percent]), tick + 1, cycle)
+    steering_torque = sample_signed_range(get_in(profile, [:steer, :torque]), tick, cycle)
+    driver_override = driver_override?(profile, tick, phase)
 
     [
-      {"effective_speed_mps", float_value(5.0 + rem(base, 34) / 4.0)},
-      {"accel_mps2", float_value((rem(base, 15) - 7) / 10.0)},
-      {"brake_percent", float_value(rem(base, 10) * 7.5)},
-      {"steering_torque", float_value((rem(base, 13) - 6) / 10.0)},
-      {"driver_override", bool_value(rem(base, 9) == 0)},
-      {"guardrail", guardrail_for(phase, tick)}
+      {"effective_speed_mps", float_value(effective_speed)},
+      {"accel_mps2", float_value(sample_signed_range(get_in(profile, [:brake, :jerk_mps3]), tick, cycle) / 3.0)},
+      {"brake_percent", float_value(brake_percent)},
+      {"steering_torque", float_value(steering_torque)},
+      {"driver_override", bool_value(driver_override)},
+      {"guardrail", guardrail_for(profile, phase, tick, brake_percent, driver_override)}
     ]
   end
 
-  defp service_fields("monitoringd", phase, tick) do
-    base = seed("monitoringd", phase, tick)
+  defp service_fields("monitoringd", phase, profile, tick) do
+    cycle = profile_cycle(profile)
 
     [
-      {"monitoring_note", monitoring_note(phase, tick, base)}
+      {"monitoring_note", monitoring_note(profile, phase, tick, cycle)}
     ]
   end
 
-  defp service_fields("logmessaged", phase, tick) do
-    base = seed("logmessaged", phase, tick)
+  defp service_fields("logmessaged", phase, profile, tick) do
+    cycle = profile_cycle(profile)
 
     [
-      {"log_note", log_note("logmessaged", phase, tick, base)}
+      {"log_note", log_note("logmessaged", profile, phase, tick, cycle)}
     ]
   end
 
-  defp service_fields("manager", phase, tick) do
-    base = seed("manager", phase, tick)
+  defp service_fields("manager", phase, profile, tick) do
+    cycle = profile_cycle(profile)
 
     [
-      {"log_note", log_note("manager", phase, tick, base)}
+      {"log_note", log_note("manager", profile, phase, tick, cycle)}
     ]
   end
 
-  defp service_fields(service_id, phase, tick) do
-    base = seed(service_id, phase, tick)
+  defp service_fields(service_id, phase, profile, tick) do
+    cycle = profile_cycle(profile)
 
     [
-      {"log_note", log_note(service_id, phase, tick, base)}
+      {"log_note", log_note(service_id, profile, phase, tick, cycle)}
     ]
   end
 
@@ -174,51 +209,58 @@ defmodule OpenpilotZig.ServiceStub do
     ]
   end
 
-  defp scene_tag(service_id, phase, tick) do
-    signal = signal_name(service_id, phase, tick)
-    "#{service_id}:#{phase}:#{signal}"
+  defp scene_tag(service_id, phase, tick, profile) do
+    "#{service_id}:#{phase}:#{Map.fetch!(profile, :scene_label)}:#{tick}"
   end
 
-  defp monitoring_note(phase, tick, base) do
-    "phase=#{phase} tick=#{tick} attentive=#{bool_value(rem(base, 2) == 0)} alert=#{alert_level(base)}"
+  defp monitoring_note(profile, phase, tick, cycle) do
+    attentive = if(rem(tick + cycle, 2) == 0, do: "true", else: "false")
+    "phase=#{phase} tick=#{tick} attentive=#{attentive} alert=#{alert_level(tick, cycle)} note=#{Map.fetch!(profile, :notes)}"
   end
 
-  defp log_note(service_id, phase, tick, base) do
-    "service=#{service_id} phase=#{phase} tick=#{tick} signal=#{signal_name(service_id, phase, tick)} bias=#{rem(base, 17)}"
+  defp log_note(service_id, profile, phase, tick, cycle) do
+    "service=#{service_id} phase=#{phase} tick=#{tick} cadence=#{Map.fetch!(profile, :cadence_hz)}Hz scene=#{Map.fetch!(profile, :scene_label)} signal=#{signal_name(tick, cycle)}"
   end
 
-  defp guardrail_for(phase, tick) do
-    rem(seed("guardrail", phase, tick), 4) != 0
+  defp guardrail_for(profile, _phase, tick, brake_percent, driver_override) do
+    brake_threshold = sample_max(get_in(profile, [:brake, :percent])) * 0.35
+    driver_override or brake_percent >= brake_threshold or rem(tick + profile_cycle(profile), 3) == 1
   end
 
-  defp camera_resolution(phase) do
-    case phase do
-      "bootstrap" -> {1280, 720}
-      "devices" -> {1280, 720}
-      "localization" -> {1440, 810}
-      "perception" -> {1920, 1080}
-      "control" -> {1920, 1080}
-      "observability" -> {1024, 576}
+  defp camera_resolution(profile) do
+    case get_in(profile, [:camera, :resolution]) do
+      "n/a" -> {0, 0}
+      value when is_binary(value) ->
+        case String.split(value, "x", parts: 2) do
+          [width, height] -> {String.to_integer(width), String.to_integer(height)}
+          _ -> {1280, 720}
+        end
+
       _ -> {1280, 720}
     end
   end
 
-  defp health_for(service_id, phase, tick) do
-    base = seed(service_id, phase, tick)
+  defp health_for(profile, tick) do
+    cadence = Map.fetch!(profile, :cadence_hz)
+    fail_tick = fail_tick(profile)
+    warning_mod = Kernel.max(4, div(fail_tick + cadence, 3))
+    critical_mod = Kernel.max(6, div(fail_tick + cadence, 2))
 
     cond do
-      rem(base, 29) == 0 -> "critical"
-      rem(base, 11) == 0 -> "warning"
+      tick > 0 and rem(tick + cadence, critical_mod) == 0 -> "critical"
+      tick > 0 and rem(tick + cadence, warning_mod) == 0 -> "warning"
       true -> "nominal"
     end
   end
 
-  defp interval_ms(service_id, phase, tick) do
-    @interval_ms + rem(seed(service_id, phase, tick), 5) * 20
+  defp interval_ms(profile, tick) do
+    cadence = Kernel.max(Map.fetch!(profile, :cadence_hz), 1)
+    base_ms = Kernel.max(30, Integer.floor_div(1_000, cadence))
+    base_ms + rem(tick + cadence, 4) * 8
   end
 
-  defp signal_name(service_id, phase, tick) do
-    case rem(seed(service_id, phase, tick), 6) do
+  defp signal_name(tick, cycle) do
+    case rem(tick + cycle, 6) do
       0 -> "steady"
       1 -> "ramp"
       2 -> "drift"
@@ -228,8 +270,8 @@ defmodule OpenpilotZig.ServiceStub do
     end
   end
 
-  defp alert_level(seed) do
-    case rem(seed, 4) do
+  defp alert_level(tick, cycle) do
+    case rem(tick + cycle, 4) do
       0 -> "low"
       1 -> "medium"
       2 -> "elevated"
@@ -237,15 +279,55 @@ defmodule OpenpilotZig.ServiceStub do
     end
   end
 
-  defp seed(service_id, phase, tick) when is_binary(service_id) and is_binary(phase) and is_integer(tick) do
-    byte_sum(service_id) + byte_sum(phase) + tick * 13
+  defp load_profile!(profile_path, service_id) do
+    Code.require_file(profile_path)
+    OpenpilotZig.ServiceProfiles.fetch!(service_id)
   end
 
-  defp byte_sum(value) do
-    value
-    |> String.to_charlist()
-    |> Enum.reduce(0, fn codepoint, acc -> acc + codepoint end)
+  defp fail_tick(profile) do
+    Map.fetch!(profile, :fail_tick)
   end
+
+  defp profile_cycle(profile) do
+    profile
+    |> Map.fetch!(:cadence_hz)
+    |> div(10)
+    |> Kernel.max(3)
+    |> Kernel.min(12)
+  end
+
+  defp driver_override?(profile, tick, phase) do
+    cadence = Map.fetch!(profile, :cadence_hz)
+    rem(tick + cadence + String.length(phase), Kernel.max(4, profile_cycle(profile) + 1)) == 0
+  end
+
+  defp bounce_fraction(tick, cycle) do
+    span = Kernel.max(cycle - 1, 1)
+    phase = rem(tick, span * 2)
+    step = if phase <= span, do: phase, else: span * 2 - phase
+    step / span
+  end
+
+  defp sample_range(value, _tick, _cycle) when is_integer(value) or is_float(value), do: value
+
+  defp sample_range(%{min: min, max: max}, tick, cycle) do
+    min + (max - min) * bounce_fraction(tick, cycle)
+  end
+
+  defp sample_signed_range(%{min: min, max: max}, tick, cycle) do
+    midpoint = (min + max) / 2.0
+    amplitude = (max - min) / 2.0
+    midpoint + amplitude * (bounce_fraction(tick, cycle) * 2.0 - 1.0)
+  end
+
+  defp sample_integer_range(range, tick, cycle) do
+    range
+    |> sample_range(tick, cycle)
+    |> round()
+  end
+
+  defp sample_max(%{max: max}), do: max
+  defp sample_max(value) when is_integer(value) or is_float(value), do: value
 
   defp bool_value(true), do: true
   defp bool_value(false), do: false
