@@ -8,8 +8,9 @@ Generated on: 2026-04-01
 2. [Runtime Overview](#runtime-overview)
 3. [Launch Plan](#launch-plan)
 4. [Validation Summaries](#validation-summaries)
-5. [Documentation Headings](#documentation-headings)
-6. [Tags](#tags)
+5. [Production Verification](#production-verification)
+6. [Documentation Headings](#documentation-headings)
+7. [Tags](#tags)
 
 ## Repository State
 
@@ -171,6 +172,31 @@ peak_failed_services=3
 ticks=8
 ```
 
+## Production Verification
+
+```text
+dashboard_summary=true
+fail_service=pandad
+live_modes=simulator,runtime
+replay_summary=true
+runtime_complete_event=true
+runtime_guardrail_ticks=3
+runtime_intervention_ticks=2
+runtime_live_payload_surface=true
+runtime_live_sse=true
+runtime_live_topics=carState,controlsState,deviceState,livePose,modelV2,monitoringState,roadCameraState
+runtime_published_frames=74
+runtime_replay_ticks=8
+runtime_reset_event=true
+runtime_restart_detected=true
+runtime_risk_states=caution,intervention,nominal
+runtime_tick_events=11
+scenario_name=virtual_commute.csv
+sim_export=true
+status=pass
+zig_tests=true
+```
+
 ## Documentation Headings
 
 ### `docs/architecture.md`
@@ -219,6 +245,7 @@ ticks=8
 - `## Repository Layout`
 - `## Getting Started`
 - `## Commit And Release Flow`
+- `## OpenSpec Loop`
 - `## Auto-Documentation`
 - `## Documentation`
 - `## Source Reference`
@@ -244,6 +271,7 @@ ticks=8
 - `milestone/runtime-daemon-live-stream`
 - `milestone/runtime-daemon-payloads`
 - `milestone/runtime-worker-telemetry`
+- `milestone/openspec-production-loop`
 
 ### All Tags
 
@@ -264,3 +292,4 @@ ticks=8
 - `milestone/runtime-daemon-live-stream`
 - `milestone/runtime-daemon-payloads`
 - `milestone/runtime-worker-telemetry`
+- `milestone/openspec-production-loop`
