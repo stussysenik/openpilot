@@ -24,8 +24,8 @@ Last updated: 2026-04-01
 | `selfdrive/model` | planned | no model integration yet |
 | `selfdrive/monitoring` | planned | no driver monitoring pipeline yet |
 | `tools/cli` | in-progress | reporting now includes runtime health, event inspection, process launch demos, runtime daemon live SSE, payload playback, schema inspection, runtime message-bus inspection, and simulation commands |
-| `tools/bun` | in-progress | dashboard server, summary exporter, operator view, and production verification loop now cover simulator replay and runtime-daemon live feeds while rendering risks, control metrics, and typed per-service traffic |
-| `tools/elixir` | in-progress | simulator, message-bus, playback, schema, replay, service stub, and doc-sync scripts exist without extra dependencies, and the runtime stub now emits structured daemon telemetry |
+| `tools/bun` | in-progress | dashboard server, summary exporter, operator view, production verification loop, and `ralph` iteration loop now cover simulator replay and runtime-daemon live feeds while rendering risks, control metrics, and typed per-service traffic |
+| `tools/elixir` | in-progress | simulator, message-bus, playback, schema, replay, profile-backed service workers, and doc-sync scripts exist without extra dependencies |
 | `tools/lisp` | in-progress | scenario exporter and scenario definition exist for virtual runs |
 | `openspec` | in-progress | OpenSpec now tracks the active production-readiness loop with proposal, design, specs, and execution tasks |
 
@@ -41,7 +41,7 @@ Last updated: 2026-04-01
 
 ## Immediate Next Steps
 
-1. Replace the deterministic Elixir daemon telemetry with longer-lived workers that own richer per-service behavior and timing.
+1. Finish runtime worker contract validation for failure, restart, and payload-shape coverage once the current Zig host linker issue is cleared.
 2. Bridge the current runtime message bus from in-process simulation into source-compatible transport boundaries.
 3. Replace the scripted simulator progression with a closed-loop vehicle model driven by prior controls.
 4. Move `bun run production:verify` into CI and release-facing validation.

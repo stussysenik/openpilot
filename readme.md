@@ -40,6 +40,7 @@ The initial rewrite foundation is in place:
 - the simulator now publishes source-shaped runtime messages onto the shared event bus, so scenarios expose actual per-service message traffic
 - the runtime now supports persistent supervised daemon stubs with restart and dependency-loss modeling through a dedicated Zig SSE stream
 - the runtime live path now ingests structured worker telemetry from supervised daemons and publishes typed `deviceState`, `carState`, `livePose`, `modelV2`, `roadCameraState`, and `controlsState` payloads instead of lifecycle hints only
+- runtime worker telemetry is now driven by explicit Elixir service profiles instead of a single shared deterministic stub path
 - Bun now serves a local dashboard that can switch between simulator replay and runtime-daemon live modes for risk state, control metrics, and per-service message inspection
 - OpenSpec now tracks the production-readiness loop in-repo, and the repo exposes a local `production:verify` gate for the current simulator/runtime/operator baseline
 - the generated ledger and hyperdata now summarize the Bun dashboard surface alongside the lower-level simulator traces
@@ -119,6 +120,7 @@ bun run sim:dashboard
 bun run sim:dashboard:snapshot
 bun run sim:dashboard:summary
 bun run production:verify
+bun run ralph:loop
 bun run runtime:launch-plan
 bun run runtime:launch
 bun run runtime:live
@@ -155,6 +157,7 @@ OpenSpec is now the canonical phase-planning loop for production readiness.
 - `openspec/changes/production-readiness-loop/` defines the active production-readiness phases, specs, design, and tasks
 - `bun run spec:list` and `bun run spec:validate` expose the workflow through Bun
 - `bun run production:verify` is the first execution gate from that plan, validating the current simulator/runtime/operator spine locally
+- `bun run ralph:loop` gives you a repeatable local iteration loop over the OpenSpec and runtime verification paths
 
 ## Auto-Documentation
 
@@ -181,6 +184,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [openspec/changes/production-readiness-loop/tasks.md](openspec/changes/production-readiness-loop/tasks.md): phased execution checklist for production readiness
 - [tools/scenarios/virtual_commute.lisp](tools/scenarios/virtual_commute.lisp): Common Lisp scenario definition
 - [tools/scenarios/virtual_commute.csv](tools/scenarios/virtual_commute.csv): generated stream-level simulator scenario
+- [tools/elixir/service_profiles.exs](tools/elixir/service_profiles.exs): profile definitions for long-lived runtime service workers
 - [tools/elixir/service_stub.exs](tools/elixir/service_stub.exs): Elixir child-process stub that now emits structured runtime telemetry for launch demos and daemon supervision
 - [tools/elixir/telemetry_summary.exs](tools/elixir/telemetry_summary.exs): Elixir telemetry summarizer for simulator traces
 - [tools/elixir/playback_summary.exs](tools/elixir/playback_summary.exs): Elixir playback summarizer for encoded frame traces
@@ -188,6 +192,7 @@ The repository now maintains generated runtime metadata alongside hand-written d
 - [tools/elixir/schema_summary.exs](tools/elixir/schema_summary.exs): Elixir playback schema summarizer for source-shaped message traces
 - [tools/elixir/replay_summary.exs](tools/elixir/replay_summary.exs): Elixir control replay summarizer
 - [tools/bun/production_verify.ts](tools/bun/production_verify.ts): Bun production-readiness verifier over simulator, runtime, and operator paths
+- [ralph-loop.sh](ralph-loop.sh): repeatable local OpenSpec/runtime verification loop
 - [tools/bun/sim_dashboard.ts](tools/bun/sim_dashboard.ts): Bun server and snapshot exporter for simulator and runtime-daemon operator views
 - [tools/dashboard/index.html](tools/dashboard/index.html): dashboard shell for scenario, runtime, risk, and message-bus inspection
 - [tools/dashboard/dashboard.js](tools/dashboard/dashboard.js): dashboard client for tick selection and simulator/runtime live mode control

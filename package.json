@@ -30,6 +30,7 @@
     "sim:dashboard:snapshot": "bun tools/bun/sim_dashboard.ts --snapshot tools/scenarios/virtual_commute.csv",
     "sim:dashboard:summary": "bun tools/bun/sim_dashboard.ts --summary tools/scenarios/virtual_commute.csv",
     "production:verify": "bun tools/bun/production_verify.ts tools/scenarios/virtual_commute.csv",
+    "ralph:loop": "./ralph-loop.sh",
     "runtime:launch-plan": "zig build run -- launch-plan",
     "runtime:launch": "zig build run -- launch-demo",
     "runtime:live": "zig build run -- runtime-live-sse",

@@ -94,3 +94,4 @@ That now includes generated outputs as well:
 - Bun as the default script runner for validation, release automation, and generated-doc sync
 - `tools/bun/sim_dashboard.ts` and `tools/dashboard/` as the current operator surface over simulator ticks and runtime bus traffic, with Bun proxying both simulator replay SSE and persistent runtime-daemon SSE feeds and folding their metadata back into the generated ledger
 - `openspec/` as the phase-planning system of record for production readiness, with `bun run production:verify` acting as the first executable gate from that plan
+- `tools/elixir/service_profiles.exs` and `ralph-loop.sh` as the current service-worker profile source and local iteration loop for runtime phase work
